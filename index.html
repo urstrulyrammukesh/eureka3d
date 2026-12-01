@@ -1,0 +1,1045 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="description" content="Eureka3D: snap a maths or physics question and see it solved with interactive 3D models, graphs and simulations.">
+<style>*,*::before,*::after{box-sizing:border-box}body{margin:0}img{max-width:100%}[hidden]{display:none!important}</style>
+</head>
+<body>
+<title>Eureka3D</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@500;600;700&family=Nunito:wght@400;600;700&display=swap">
+<style>
+/* Layout: an observatory console. Big 3D stage on the left, the question desk on the right, the worked explanation and graph underneath. Dark by design. */
+:root {
+  --ink: #0a0c18;
+  --panel: #121528;
+  --panel-2: #181c34;
+  --line: #2a2f52;
+  --text: #e9eaf4;
+  --muted: #9ba1c6;
+  --accent: #f5a524;
+  --accent-ink: #1b1204;
+  --cool: #74c7ff;
+  --warn: #ff8a7a;
+  --display: "Poppins", "Segoe UI", system-ui, sans-serif;
+  --body: "Nunito", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --mono: "Nunito", "Segoe UI", system-ui, sans-serif;
+  --r: 14px;
+  color-scheme: dark;
+}
+html, body { background: var(--ink); color: var(--text); }
+[hidden] { display: none !important; }
+body { font: 16px/1.6 var(--body); }
+.wrap { max-width: 1320px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); padding-block: 18px 48px; display: grid; gap: 18px; }
+header.top { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 12px; }
+.mark { width: 34px; height: 34px; border-radius: 50%; background: radial-gradient(circle at 50% 50%, #000 0 34%, var(--accent) 36% 44%, transparent 46%), radial-gradient(circle, rgba(245,165,36,.35), transparent 70%); box-shadow: 0 0 18px rgba(245,165,36,.45); }
+.brand h1 { font: 700 1.45rem/1 var(--display); letter-spacing: -.01em; margin: 0; }
+.brand h1 span { color: var(--accent); }
+.tag { color: var(--muted); font-size: .9rem; }
+.grid { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 920px) { .grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Stage */
+.stage { position: relative; background: #05060d; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; height: clamp(340px, 58vw, 640px); touch-action: none; }
+.stage canvas { display: block; width: 100%; height: 100%; cursor: grab; }
+.stage canvas:active { cursor: grabbing; }
+.stage .hud { position: absolute; left: 14px; top: 12px; right: 14px; display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; pointer-events: none; }
+.hud .scene-name { font: 600 .9rem var(--display); color: var(--accent); background: rgba(10,12,24,.7); padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line); }
+.hud .readout { font: 600 .85rem/1.5 var(--body); color: var(--text); background: rgba(10,12,24,.7); padding: 5px 9px; border-radius: 8px; border: 1px solid var(--line); text-align: right; white-space: pre-line; max-width: 60%; }
+.stage .hint { position: absolute; left: 14px; bottom: 10px; font-size: .75rem; color: var(--muted); pointer-events: none; }
+.stage .info { position: absolute; right: 12px; bottom: 12px; width: min(300px, calc(100% - 24px)); box-sizing: border-box; background: rgba(18,21,40,.94); border: 1px solid var(--accent); border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 40px rgba(0,0,0,.5); }
+.stage .info h3 { margin: 0 24px 4px 0; font: 600 1.05rem var(--display); color: var(--accent); }
+.stage .info p { margin: 0; font-size: .9rem; color: var(--text); white-space: pre-line; }
+.stage .info button { position: absolute; top: 6px; right: 6px; padding: 2px 8px; font-size: 1.1rem; line-height: 1; background: transparent; border: 0; color: var(--muted); }
+.gtip { position: absolute; background: rgba(18,21,40,.95); border: 1px solid var(--accent); border-radius: 10px; padding: 6px 10px; font: 600 .85rem/1.4 var(--body); color: var(--text); white-space: pre-line; pointer-events: none; max-width: 70%; }
+.graphbox canvas { cursor: crosshair; }
+.stage .nogl { position: absolute; inset: 0; display: grid; place-items: center; text-align: center; padding: 24px; color: var(--muted); }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: end; background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 12px 14px; }
+.slider { display: grid; gap: 2px; min-width: 150px; flex: 1 1 160px; }
+.slider label { display: flex; justify-content: space-between; gap: 8px; font-size: .78rem; color: var(--muted); }
+.slider label b { color: var(--text); font: 700 .82rem var(--body); }
+input[type=range] { width: 100%; accent-color: var(--accent); }
+.btnrow { display: flex; gap: 8px; flex-wrap: wrap; }
+button { font: 600 .85rem var(--body); border-radius: 10px; border: 1px solid var(--line); background: var(--panel-2); color: var(--text); padding: 8px 12px; cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, input:focus-visible, textarea:focus-visible, .chip:focus-visible, .drop:focus-visible { outline: 2px solid var(--cool); outline-offset: 2px; }
+button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+button.primary:hover { filter: brightness(1.08); }
+button:disabled { opacity: .55; cursor: not-allowed; }
+
+/* Desk */
+.desk { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 16px; display: grid; gap: 14px; }
+.desk h2, .panel h2 { font: 600 1.05rem var(--display); margin: 0; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; background: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 3px; gap: 3px; }
+.tabs button { border: 0; background: transparent; color: var(--muted); padding: 7px; }
+.tabs button[aria-selected=true] { background: var(--panel-2); color: var(--text); }
+.drop { border: 1.5px dashed var(--line); border-radius: 12px; padding: 18px; text-align: center; color: var(--muted); cursor: pointer; display: grid; gap: 8px; justify-items: center; }
+.drop.over { border-color: var(--accent); color: var(--text); }
+.drop img { max-height: 180px; border-radius: 8px; border: 1px solid var(--line); }
+.drop small { font-size: .78rem; }
+textarea { width: 100%; box-sizing: border-box; min-height: 92px; resize: vertical; background: var(--ink); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 10px; font: 14px/1.5 var(--body); }
+.field-label { font-size: .78rem; color: var(--muted); }
+.status { font-size: .85rem; color: var(--muted); min-height: 1.3em; }
+.status.err { color: var(--warn); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font: 500 .8rem var(--body); border-radius: 999px; padding: 6px 11px; background: var(--ink); border: 1px solid var(--line); color: var(--text); cursor: pointer; }
+.chip:hover, .chip[aria-pressed=true] { border-color: var(--accent); color: var(--accent); }
+.note { font-size: .8rem; color: var(--muted); border-left: 2px solid var(--line); padding-left: 10px; }
+
+/* Explanation */
+.lower { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+@media (max-width: 920px) { .lower { grid-template-columns: minmax(0, 1fr); } }
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--r); padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.exp-head { display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.exp-head h2 { font-size: 1.35rem; text-wrap: balance; }
+.pill { font: 700 .78rem var(--body); padding: 3px 8px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); color: var(--cool); }
+.pill.example { color: var(--accent); }
+.asked { font-size: .88rem; color: var(--muted); }
+.summary { font-size: 1rem; max-width: 70ch; }
+ol.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: s; }
+ol.steps li { counter-increment: s; display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; }
+ol.steps li::before { content: counter(s); width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font: 600 .8rem var(--display); background: var(--panel-2); border: 1px solid var(--line); color: var(--accent); }
+ol.steps b { display: block; font-weight: 600; }
+ol.steps p { margin: 2px 0 0; color: var(--muted); max-width: 70ch; white-space: pre-line; }
+.formulas { display: flex; flex-wrap: wrap; gap: 8px; }
+.formula { font: 700 .92rem var(--body); background: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; overflow-wrap: anywhere; }
+.answer { border: 1px solid var(--accent); background: rgba(245,165,36,.08); border-radius: 12px; padding: 12px 14px; }
+.answer small { display: block; font: 700 .85rem var(--display); color: var(--accent); }
+.answer p { margin: 4px 0 0; white-space: pre-line; }
+.graphbox { position: relative; width: 100%; aspect-ratio: 4 / 3; max-width: 100%; background: var(--ink); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+.graphbox canvas { width: 100%; height: 100%; display: block; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font: 600 .85rem var(--body); color: var(--muted); }
+.legend i { display: inline-block; width: 12px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+.empty { color: var(--muted); font-size: .9rem; }
+footer { color: var(--muted); font-size: .8rem; text-align: center; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div class="brand"><div class="mark" aria-hidden="true"></div><h1>Eureka<span>3D</span></h1></div>
+    <div class="tag">Snap a question. See it solved in 3D.</div>
+  </header>
+
+  <div class="grid">
+    <section aria-label="3D visual" style="display:grid; gap:10px; min-width:0">
+      <div class="stage" id="stage">
+        <canvas id="gl" aria-label="Interactive 3D scene. Drag to rotate, scroll or pinch to zoom."></canvas>
+        <div class="hud"><span class="scene-name" id="sceneName">Black hole</span><span class="readout" id="readout"></span></div>
+        <div class="hint">Drag to rotate · scroll or pinch to zoom · click anything to see its name</div>
+        <div class="info" id="info" hidden aria-live="polite"><button id="infoClose" aria-label="Close">×</button><h3 id="infoName"></h3><p id="infoText"></p></div>
+      </div>
+      <div class="controls" id="controls" aria-label="Simulation controls"></div>
+    </section>
+
+    <aside class="desk" aria-label="Ask a question">
+      <h2>Ask your question</h2>
+      <div class="tabs" role="tablist">
+        <button role="tab" id="tabPhoto" aria-selected="true" aria-controls="panePhoto">Photo</button>
+        <button role="tab" id="tabText" aria-selected="false" aria-controls="paneText">Type it</button>
+      </div>
+      <div id="panePhoto" role="tabpanel" aria-labelledby="tabPhoto" style="display:grid; gap:10px">
+        <div class="drop" id="drop" tabindex="0" role="button" aria-label="Choose or drop a photo of the question">
+          <img id="preview" alt="Your question photo" hidden>
+          <span id="dropText">Drop a photo of the question, paste it, or click to choose</span>
+          <small>JPG, PNG or WebP · textbook, notes or exam paper</small>
+        </div>
+        <input type="file" id="file" accept="image/*" hidden>
+        <label class="field-label" for="photoNote">Anything to add? (optional)</label>
+        <textarea id="photoNote" placeholder="Example: Explain part (b) only, step by step."></textarea>
+      </div>
+      <div id="paneText" role="tabpanel" aria-labelledby="tabText" hidden style="display:grid; gap:10px">
+        <label class="field-label" for="question">Question or topic name</label>
+        <textarea id="question" placeholder="Example: A ball is thrown at 20 m/s at 45°. Find its range and maximum height."></textarea>
+      </div>
+      <div class="btnrow">
+        <button class="primary" id="askBtn">Explain in 3D</button>
+        <button id="stopBtn" hidden>Stop</button>
+      </div>
+      <div class="status" id="status" role="status" aria-live="polite"></div>
+      <div class="note" id="claudeNote" hidden></div>
+      <div style="display:grid; gap:8px">
+        <span class="field-label">Or explore a topic</span>
+        <div class="chips" id="chips"></div>
+      </div>
+    </aside>
+  </div>
+
+  <div class="lower">
+    <article class="panel" id="explain" aria-live="polite"></article>
+    <section class="panel" aria-label="Graph">
+      <h2 id="graphTitle">Graph</h2>
+      <div class="graphbox"><canvas id="graph" aria-label="Graph. Click a curve to see its name and value."></canvas><div class="gtip" id="gtip" hidden></div></div>
+      <div class="legend" id="legend"></div>
+      <div class="empty" id="graphEmpty" hidden>No graph for this question.</div>
+    </section>
+  </div>
+
+  <footer>Eureka3D explains with Claude using your own Claude account. Always check final answers against your textbook.</footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(() => {
+"use strict";
+const $ = (id) => document.getElementById(id);
+const reduceMotion = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+/* ---------- Safe math expressions (no eval) ---------- */
+const FUNCS = { sin: Math.sin, cos: Math.cos, tan: Math.tan, asin: Math.asin, acos: Math.acos, atan: Math.atan,
+  sinh: Math.sinh, cosh: Math.cosh, tanh: Math.tanh, exp: Math.exp, ln: Math.log, log: Math.log10, log10: Math.log10,
+  sqrt: Math.sqrt, abs: Math.abs, floor: Math.floor, ceil: Math.ceil, sign: Math.sign, min: Math.min, max: Math.max, pow: Math.pow };
+const CONSTS = { pi: Math.PI, e: Math.E };
+function compileExpr(src, allowed) {
+  const s = String(src || "").replace(/\*\*/g, "^").replace(/π/g, "pi").replace(/[×·]/g, "*").replace(/−/g, "-");
+  if (s.length > 300) throw new Error("expression too long");
+  const toks = []; const re = /\s*(\d+\.?\d*(?:[eE][+-]?\d+)?|\.\d+|[A-Za-z_][A-Za-z_0-9]*|[-+*/^(),])/y;
+  let m; re.lastIndex = 0;
+  while (re.lastIndex < s.length) { if (!/\S/.test(s.slice(re.lastIndex))) break; m = re.exec(s); if (!m) throw new Error("bad character"); toks.push(m[1]); }
+  let i = 0; const peek = () => toks[i]; const next = () => toks[i++];
+  const isNum = (t) => t !== undefined && /^[\d.]/.test(t); const isId = (t) => t !== undefined && /^[A-Za-z_]/.test(t);
+  function expr() { let a = term(); while (peek() === "+" || peek() === "-") { const op = next(); const b = term(); const l = a; a = op === "+" ? (v) => l(v) + b(v) : (v) => l(v) - b(v); } return a; }
+  function term() { let a = unary(); for (;;) { const t = peek(); if (t === "*" || t === "/") { next(); const b = unary(); const l = a; a = t === "*" ? (v) => l(v) * b(v) : (v) => l(v) / b(v); } else if (isNum(t) || isId(t) || t === "(") { const b = unary(); const l = a; a = (v) => l(v) * b(v); } else return a; } }
+  function unary() { if (peek() === "-") { next(); const a = unary(); return (v) => -a(v); } if (peek() === "+") { next(); return unary(); } return power(); }
+  function power() { const base = primary(); if (peek() === "^") { next(); const ex = unary(); return (v) => Math.pow(base(v), ex(v)); } return base; }
+  function primary() {
+    const t = next(); if (t === undefined) throw new Error("unexpected end");
+    if (isNum(t)) { const n = parseFloat(t); return () => n; }
+    if (t === "(") { const a = expr(); if (next() !== ")") throw new Error("missing )"); return a; }
+    if (isId(t)) {
+      const name = t.toLowerCase();
+      if (FUNCS[name] && peek() === "(") { next(); const args = []; if (peek() !== ")") { args.push(expr()); while (peek() === ",") { next(); args.push(expr()); } } if (next() !== ")") throw new Error("missing )"); const f = FUNCS[name]; return (v) => f(...args.map((a) => a(v))); }
+      if (name in CONSTS) { const c = CONSTS[name]; return () => c; }
+      if (allowed.includes(t)) return (v) => v[t];
+      throw new Error("unknown name " + t);
+    }
+    throw new Error("unexpected " + t);
+  }
+  const f = expr(); if (i < toks.length) throw new Error("unexpected " + toks[i]); return f;
+}
+
+/* ---------- 3D engine ---------- */
+const stage = $("stage"), canvas = $("gl");
+let renderer = null;
+try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false }); } catch (e) { renderer = null; }
+if (!renderer || !window.THREE) { const d = document.createElement("div"); d.className = "nogl"; d.textContent = "3D needs WebGL, which this browser has turned off. The explanation and graph below still work."; stage.appendChild(d); }
+const scene3 = window.THREE ? new THREE.Scene() : null;
+const camera = window.THREE ? new THREE.PerspectiveCamera(50, 1, 0.05, 2000) : null;
+const view = { theta: 0.6, phi: 1.2, dist: 30, target: null };
+if (camera) view.target = new THREE.Vector3();
+function placeCamera() { if (!camera) return; const s = Math.sin(view.phi); camera.position.set(view.target.x + view.dist * s * Math.sin(view.theta), view.target.y + view.dist * Math.cos(view.phi), view.target.z + view.dist * s * Math.cos(view.theta)); camera.lookAt(view.target); }
+function resize() { if (!renderer) return; const w = stage.clientWidth, h = stage.clientHeight; renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+if (renderer) { renderer.setClearColor(0x05060d); new ResizeObserver(resize).observe(stage); resize(); }
+
+// pointer orbit controls
+const ptrs = new Map(); let pinch0 = 0, dist0 = 0;
+canvas.addEventListener("pointerdown", (e) => { canvas.setPointerCapture(e.pointerId); ptrs.set(e.pointerId, { x: e.clientX, y: e.clientY }); if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; pinch0 = Math.hypot(a.x - b.x, a.y - b.y); dist0 = view.dist; } });
+canvas.addEventListener("pointermove", (e) => { const p = ptrs.get(e.pointerId); if (!p) return; if (ptrs.size === 1) { view.theta -= (e.clientX - p.x) * 0.008; view.phi = Math.min(3.05, Math.max(0.08, view.phi - (e.clientY - p.y) * 0.008)); } p.x = e.clientX; p.y = e.clientY; if (ptrs.size === 2) { const [a, b] = [...ptrs.values()]; const d = Math.hypot(a.x - b.x, a.y - b.y); if (pinch0 > 0) view.dist = clampDist(dist0 * pinch0 / d); } });
+let downAt = null;
+canvas.addEventListener("pointerdown", (e) => { downAt = ptrs.size === 1 ? { x: e.clientX, y: e.clientY } : null; });
+const endPtr = (e) => { ptrs.delete(e.pointerId); pinch0 = 0; };
+canvas.addEventListener("pointerup", (e) => { const was = downAt; endPtr(e); if (was && Math.hypot(e.clientX - was.x, e.clientY - was.y) < 6) pickAt(e.clientX, e.clientY); downAt = null; });
+canvas.addEventListener("pointercancel", endPtr);
+
+/* ---------- Click to identify ---------- */
+let pickables = [], tags = [];
+const ray = window.THREE ? new THREE.Raycaster() : null;
+if (ray) { ray.params.Line.threshold = 0.3; ray.params.Points = { threshold: 0.6 }; }
+function pick(obj, name, details) { obj.userData.info = { name: String(name).slice(0, 80), details: String(details || "").slice(0, 600) }; pickables.push(obj); return obj; }
+function tag(obj, name, near, color, size) { const s = textSprite(name, color || "#e9eaf4", size || 1); s.material.opacity = 0; s.visible = false; root.add(s); tags.push({ s, obj, near }); return s; }
+function hitAt(cx, cy) {
+  if (!ray || !pickables.length) return null;
+  const r = canvas.getBoundingClientRect(); const ndc = new THREE.Vector2(((cx - r.left) / r.width) * 2 - 1, -((cy - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ndc, camera);
+  for (const h of ray.intersectObjects(pickables, true)) { let o = h.object; while (o && !o.userData.info) o = o.parent; if (o && o.visible !== false) return o; }
+  return null;
+}
+function pickAt(cx, cy) { const o = hitAt(cx, cy); if (o) showInfo(o.userData.info); else hideInfo(); }
+function showInfo(info) { $("infoName").textContent = info.name; $("infoText").textContent = info.details; $("info").hidden = false; }
+function hideInfo() { $("info").hidden = true; }
+$("infoClose").addEventListener("click", hideInfo);
+let hoverT = 0;
+canvas.addEventListener("pointermove", (e) => { if (ptrs.size || performance.now() - hoverT < 90) return; hoverT = performance.now(); canvas.style.cursor = hitAt(e.clientX, e.clientY) ? "pointer" : ""; });
+const tagV = window.THREE ? new THREE.Vector3() : null;
+function updateTags() {
+  for (const g of tags) {
+    g.obj.getWorldPosition(tagV); const r = g.obj.userData.r || 1; const d = camera.position.distanceTo(tagV);
+    const op = d < g.near ? 1 : d < g.near * 1.6 ? 1 - (d - g.near) / (g.near * 0.6) : 0;
+    g.s.visible = op > 0.02; g.s.material.opacity = op;
+    if (g.s.visible) { g.s.position.copy(tagV); g.s.position.y += r * 1.25 + d * 0.018; const hh = Math.max(0.5, d * 0.032), asp = g.s.userData.w / g.s.userData.h; g.s.scale.set(hh * asp, hh, 1); }
+  }
+}
+canvas.addEventListener("wheel", (e) => { e.preventDefault(); view.dist = clampDist(view.dist * Math.exp(e.deltaY * 0.0012)); }, { passive: false });
+let distRange = [2, 200];
+function clampDist(d) { return Math.min(distRange[1], Math.max(distRange[0], d)); }
+
+function disposeTree(obj) { obj.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) { (Array.isArray(o.material) ? o.material : [o.material]).forEach((m) => { if (m.map) m.map.dispose(); m.dispose(); }); } }); }
+function textSprite(text, color, h) {
+  const c = document.createElement("canvas"), x = c.getContext("2d"), fs = 48, font = "600 " + fs + "px Poppins, system-ui, sans-serif";
+  x.font = font; c.width = Math.min(2048, Math.ceil(x.measureText(text).width) + 20); c.height = fs + 20;
+  x.font = font; x.fillStyle = "rgba(10,12,24,0.55)"; x.fillRect(0, 0, c.width, c.height); x.fillStyle = color; x.textBaseline = "middle"; x.fillText(text, 10, c.height / 2);
+  const tex = new THREE.CanvasTexture(c); tex.minFilter = THREE.LinearFilter;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthWrite: false, depthTest: false }));
+  s.scale.set(h * c.width / c.height, h, 1); s.userData.w = h * c.width / c.height; s.userData.h = h; s.renderOrder = 10; return s;
+}
+function rng(seed) { let a = seed >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = a; t = Math.imul(t ^ (t >>> 15), t | 1); t ^= t + Math.imul(t ^ (t >>> 7), t | 61); return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+function planetTex(kind) {
+  const c = document.createElement("canvas"); c.width = 512; c.height = 256; const x = c.getContext("2d"); const r = rng(kind.length * 977 + kind.charCodeAt(0));
+  const bands = (cols, spot) => { for (let y = 0; y < 256; y += 4) { x.fillStyle = cols[Math.floor((Math.sin(y * 0.09) * 0.5 + 0.5 + r() * 0.15) * (cols.length - 1))]; x.fillRect(0, y, 512, 4); } if (spot) { x.fillStyle = "#b5523b"; x.beginPath(); x.ellipse(340, 165, 30, 14, 0, 0, 7); x.fill(); } };
+  if (kind === "earth") {
+    x.fillStyle = "#1d4f91"; x.fillRect(0, 0, 512, 256);
+    for (let i = 0; i < 34; i++) { x.fillStyle = r() < 0.65 ? "#3e7d3b" : "#9b8a52"; x.beginPath(); x.ellipse(r() * 512, 45 + r() * 166, 12 + r() * 40, 8 + r() * 26, r() * 3, 0, 7); x.fill(); }
+    x.fillStyle = "#f2f6ff"; x.fillRect(0, 0, 512, 16); x.fillRect(0, 240, 512, 16);
+    x.globalAlpha = 0.4; x.strokeStyle = "#ffffff"; x.lineWidth = 7; for (let i = 0; i < 20; i++) { const y = r() * 256; x.beginPath(); x.moveTo(r() * 512, y); x.bezierCurveTo(r() * 512, y + 22, r() * 512, y - 22, r() * 512, y + 8); x.stroke(); } x.globalAlpha = 1;
+  } else if (kind === "mars") { x.fillStyle = "#b5532e"; x.fillRect(0, 0, 512, 256); for (let i = 0; i < 40; i++) { x.fillStyle = r() < 0.5 ? "#8a3a20" : "#d0784a"; x.beginPath(); x.ellipse(r() * 512, r() * 256, 6 + r() * 30, 4 + r() * 16, r() * 3, 0, 7); x.fill(); } x.fillStyle = "#f3e9e2"; x.fillRect(0, 0, 512, 10); }
+  else if (kind === "moon") { x.fillStyle = "#9b9b9f"; x.fillRect(0, 0, 512, 256); for (let i = 0; i < 70; i++) { const R = 3 + r() * 16; x.fillStyle = r() < 0.5 ? "#7c7c82" : "#b5b5ba"; x.beginPath(); x.arc(r() * 512, r() * 256, R, 0, 7); x.fill(); } }
+  else if (kind === "jupiter") bands(["#d9c3a0", "#b88c5f", "#e9dcc4", "#a3714b", "#cfb08a"], true);
+  else bands(["#e7d6a5", "#cdb67f", "#f1e6c4", "#bfa36d"], false);
+  const t = new THREE.CanvasTexture(c); return t;
+}
+const galaxyTexCache = {};
+function galaxyTex(tint, seed, elliptical) {
+  const key = tint + seed + (elliptical ? "e" : ""); if (galaxyTexCache[key]) return galaxyTexCache[key];
+  const c = document.createElement("canvas"); c.width = c.height = 512; const x = c.getContext("2d"); const r = rng(seed);
+  const g = x.createRadialGradient(256, 256, 0, 256, 256, elliptical ? 200 : 90); g.addColorStop(0, "rgba(255,248,230,1)"); g.addColorStop(0.4, "rgba(255,220,170,0.5)"); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 512, 512);
+  if (!elliptical) for (let i = 0; i < 5200; i++) { const arm = i % 2, d = Math.pow(r(), 0.65) * 235, ang = arm * Math.PI + d * 0.028 + (r() - 0.5) * (0.35 + d / 400); x.globalAlpha = 0.25 + r() * 0.6; x.fillStyle = r() < 0.18 ? "#ffd9e8" : tint; const s = 0.6 + r() * 1.8; x.fillRect(256 + d * Math.cos(ang), 256 + d * Math.sin(ang), s, s); }
+  else { x.globalAlpha = 0.9; x.fillStyle = "rgba(40,25,15,0.85)"; x.fillRect(40, 248, 432, 10); }
+  x.globalAlpha = 1; const t = new THREE.CanvasTexture(c); galaxyTexCache[key] = t; return t;
+}
+function nebulaTex(seed, cols) { const c = document.createElement("canvas"); c.width = c.height = 256; const x = c.getContext("2d"); const r = rng(seed); for (let i = 0; i < 26; i++) { const px = 60 + r() * 136, py = 60 + r() * 136, R = 30 + r() * 70, g = x.createRadialGradient(px, py, 0, px, py, R); g.addColorStop(0, cols[i % cols.length]); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 256, 256); } return new THREE.CanvasTexture(c); }
+const PALETTE = ["#f5a524", "#74c7ff", "#ff8a7a", "#9bffb0", "#d59bff", "#ffd27a"];
+const RESERVED = new Set(["x", "y", "z", "u", "v", "s", "t", "pi", "e", "speed"].concat(Object.keys(FUNCS)));
+function cleanSliders(list) {
+  const out = [];
+  (Array.isArray(list) ? list : []).slice(0, 4).forEach((sl) => {
+    if (!sl || typeof sl !== "object") return;
+    const name = String(sl.name || "");
+    if (!/^[A-Za-z][A-Za-z0-9_]{0,11}$/.test(name) || RESERVED.has(name.toLowerCase()) || out.some((o) => o.key === name)) return;
+    let min = Number(sl.min), max = Number(sl.max), val = Number(sl.value);
+    if (!isFinite(min) || !isFinite(max) || max <= min) { min = 0; max = 10; }
+    if (!isFinite(val)) val = (min + max) / 2;
+    out.push({ key: name, label: String(sl.label || name).slice(0, 40), min, max, step: +((max - min) / 100).toPrecision(2), value: Math.min(max, Math.max(min, val)), unit: "" });
+  });
+  return out;
+}
+function constVal(q, d) { if (typeof q === "number" && isFinite(q)) return q; if (typeof q === "string") { try { const v = compileExpr(q, [])({}); if (isFinite(v)) return v; } catch (e) { /* fall through */ } } return d; }
+function range2(r, a, b) { if (Array.isArray(r) && r.length === 2) { const lo = constVal(r[0], a), hi = constVal(r[1], b); if (hi > lo) return [lo, hi]; } return [a, b]; }
+function starfield(n = 1800, r = 600) { const g = new THREE.BufferGeometry(); const pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { const u = Math.random() * 2 - 1, a = Math.random() * Math.PI * 2, s = Math.sqrt(1 - u * u); pos.set([r * s * Math.cos(a), r * u, r * s * Math.sin(a)], i * 3); } g.setAttribute("position", new THREE.BufferAttribute(pos, 3)); return new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfd6ff, size: 1.4, sizeAttenuation: false, transparent: true, opacity: 0.75 })); }
+function glowSprite(color, size) { const c = document.createElement("canvas"); c.width = c.height = 128; const x = c.getContext("2d"); const g = x.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, "rgba(255,255,255,1)"); g.addColorStop(0.25, color); g.addColorStop(1, "rgba(0,0,0,0)"); x.fillStyle = g; x.fillRect(0, 0, 128, 128); const t = new THREE.CanvasTexture(c); const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: t, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true })); s.scale.set(size, size, 1); s.userData.tex = t; return s; }
+function arrow(dir, origin, len, color, head = 0.18) { return new THREE.ArrowHelper(dir.clone().normalize(), origin, len, color, Math.min(len * 0.3, head * 6), Math.min(len * 0.18, head * 3)); }
+function lineFrom(points, color, opacity = 1) { const g = new THREE.BufferGeometry().setFromPoints(points); return new THREE.Line(g, new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity })); }
+function gridFloor(size, div, y = 0) { const g = new THREE.GridHelper(size, div, 0x3a3f6a, 0x1d2140); g.position.y = y; return g; }
+function lights(root) { root.add(new THREE.AmbientLight(0x8890c0, 0.55)); const d = new THREE.DirectionalLight(0xffffff, 0.9); d.position.set(10, 18, 12); root.add(d); }
+const fmt = (n, d = 2) => { if (!isFinite(n)) return "—"; const a = Math.abs(n); if (a !== 0 && (a >= 1e5 || a < 1e-3)) return n.toExponential(2); return (+n.toFixed(d)).toString(); };
+
+/* ---------- Scenes ---------- */
+const SCENES = {
+  blackhole: {
+    label: "Black hole", cam: { dist: 34, phi: 1.38, theta: 0.4 }, range: [6, 700],
+    params: [ { key: "mass", label: "Mass", min: 1, max: 40, step: 1, value: 10, unit: "M☉" }, { key: "spin", label: "Disk speed", min: 0.2, max: 3, step: 0.1, value: 1, unit: "×" } ],
+    build(root, p) {
+      const rs = 1.2 + p.mass * 0.11;
+      root.add(starfield());
+      const hole = new THREE.Mesh(new THREE.SphereGeometry(rs, 64, 48), new THREE.MeshBasicMaterial({ color: 0x000000 })); root.add(hole);
+      const diskMat = (inner, outer, alphaK) => new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending,
+        uniforms: { uTime: { value: 0 }, uIn: { value: inner }, uOut: { value: outer }, uA: { value: alphaK } },
+        vertexShader: "varying vec2 vP; void main(){ vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }",
+        fragmentShader: "uniform float uTime,uIn,uOut,uA; varying vec2 vP; void main(){ float r=length(vP); float k=clamp((r-uIn)/(uOut-uIn),0.0,1.0); float ang=atan(vP.y,vP.x); float swirl=0.55+0.45*sin(ang*7.0+log(r)*14.0-uTime*2.2/pow(r/uIn,1.5)); float dop=1.0+0.55*cos(ang); vec3 hot=vec3(1.0,0.96,0.85); vec3 mid=vec3(1.0,0.62,0.18); vec3 cool=vec3(0.55,0.12,0.04); vec3 c=mix(hot,mid,smoothstep(0.0,0.35,k)); c=mix(c,cool,smoothstep(0.35,1.0,k)); float a=smoothstep(0.0,0.06,k)*(1.0-smoothstep(0.7,1.0,k)); gl_FragColor=vec4(c*swirl*dop, a*uA); }" });
+      const disk = new THREE.Mesh(new THREE.RingGeometry(rs * 2.6, rs * 9, 256, 4), diskMat(rs * 2.6, rs * 9, 0.95)); disk.rotation.x = -Math.PI / 2; root.add(disk);
+      const halo = new THREE.Mesh(new THREE.RingGeometry(rs * 1.08, rs * 2.7, 256, 2), diskMat(rs * 1.08, rs * 2.7, 0.7)); root.add(halo);
+      const photon = new THREE.Mesh(new THREE.RingGeometry(rs * 1.02, rs * 1.12, 128, 1), new THREE.MeshBasicMaterial({ color: 0xffe2a8, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, depthWrite: false })); root.add(photon);
+      const glow = glowSprite("rgba(255,150,40,0.25)", rs * 22); root.add(glow);
+      const N = 1400, pg = new THREE.BufferGeometry(), pos = new Float32Array(N * 3), st = [];
+      for (let i = 0; i < N; i++) { st.push({ r: rs * (2.8 + Math.random() * 6.5), a: Math.random() * 6.283, y: (Math.random() - 0.5) * rs * 0.15 }); }
+      pg.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      const pts = new THREE.Points(pg, new THREE.PointsMaterial({ color: 0xffc46b, size: 0.09 * rs, transparent: true, opacity: 0.8, blending: THREE.AdditiveBlending, depthWrite: false })); root.add(pts);
+      const rsKm = 2.95 * p.mass;
+      hole.userData.r = rs;
+      pick(hole, "Black hole", "Mass: " + p.mass + " times the Sun\nEvent horizon radius (r_s = 2GM/c²): " + fmt(rsKm, 1) + " km\nInside this line nothing escapes, not even light.");
+      pick(disk, "Accretion disk", "Gas spiralling into the black hole\nInner edge ≈ 3 r_s = " + fmt(rsKm * 3, 1) + " km\nHotter than 10 million °C, so it glows in X-rays.");
+      pick(photon, "Photon sphere", "Radius 1.5 r_s = " + fmt(rsKm * 1.5, 1) + " km\nLight can circle the black hole here.");
+      tag(hole, "Black hole", 90, "#f5a524", 1.3);
+
+      // ---- the wider universe: galaxies, a nebula, the Milky Way band and our Solar System ----
+      const uni = new THREE.Group(); root.add(uni);
+      const band = new THREE.BufferGeometry(), bn = 5000, bp = new Float32Array(bn * 3), bc = new Float32Array(bn * 3), rr = rng(7);
+      for (let i = 0; i < bn; i++) { const a = rr() * 6.283, d = 520 + rr() * 260, h = (rr() + rr() + rr() - 1.5) * 60; bp.set([d * Math.cos(a), h, d * Math.sin(a)], i * 3); const w = 0.6 + rr() * 0.4; bc.set([w, w * (0.85 + rr() * 0.15), w * (0.8 + rr() * 0.2)], i * 3); }
+      band.setAttribute("position", new THREE.BufferAttribute(bp, 3)); band.setAttribute("color", new THREE.BufferAttribute(bc, 3));
+      const milky = new THREE.Points(band, new THREE.PointsMaterial({ size: 1.6, sizeAttenuation: false, vertexColors: true, transparent: true, opacity: 0.7, depthWrite: false })); milky.rotation.set(0.5, 0, 0.35); uni.add(milky);
+      const GAL = [
+        { name: "Andromeda Galaxy (M31)", info: "Spiral galaxy, about 220,000 light-years across\n2.5 million light-years from Earth\nAbout 1 trillion stars", pos: [-230, 70, -280], size: 150, tint: "#cfd8ff", seed: 11 },
+        { name: "Triangulum Galaxy (M33)", info: "Spiral galaxy, about 60,000 light-years across\n2.7 million light-years from Earth", pos: [300, -50, -190], size: 85, tint: "#bfe3ff", seed: 23 },
+        { name: "Whirlpool Galaxy (M51)", info: "Spiral galaxy, about 76,000 light-years across\n31 million light-years from Earth", pos: [140, 170, 330], size: 110, tint: "#ffdcb8", seed: 37 },
+        { name: "Sombrero Galaxy (M104)", info: "Galaxy with a bright core and a dust lane\nAbout 50,000 light-years across\n29 million light-years from Earth", pos: [-320, -120, 220], size: 95, tint: "#fff0d0", seed: 41, ell: true },
+      ];
+      const spinners = [];
+      GAL.forEach((g) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(g.size, g.size * (g.ell ? 0.45 : 1)), new THREE.MeshBasicMaterial({ map: galaxyTex(g.tint, g.seed, g.ell), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); m.position.set(...g.pos); m.lookAt(0, 0, 0); m.rotateX(0.6 + g.seed * 0.03); m.userData.r = g.size * 0.3; uni.add(m); pick(m, g.name, g.info + "\n(Shown much closer than real)"); tag(m, g.name.split(" (")[0], 520, "#cfd8ff", 2.2); spinners.push(m); });
+      const neb = new THREE.Sprite(new THREE.SpriteMaterial({ map: nebulaTex(5, ["rgba(255,90,160,0.55)", "rgba(120,90,255,0.5)", "rgba(80,200,255,0.4)"]), blending: THREE.AdditiveBlending, transparent: true, depthWrite: false })); neb.scale.set(190, 190, 1); neb.position.set(-60, -170, 360); neb.userData.r = 60; uni.add(neb); pick(neb, "Orion Nebula", "A cloud where new stars are being born\nAbout 24 light-years across\n1,344 light-years from Earth"); tag(neb, "Orion Nebula", 520, "#ffc0e0", 2.2);
+      // Solar System (not to scale)
+      const sol = new THREE.Group(); sol.position.set(95, -10, -70); sol.rotation.x = 0.15; uni.add(sol);
+      const sun = new THREE.Mesh(new THREE.SphereGeometry(4, 48, 32), new THREE.MeshBasicMaterial({ color: 0xffcf5a })); sun.userData.r = 4; sol.add(sun); sol.add(glowSprite("rgba(255,190,80,0.6)", 26)); sol.add(new THREE.PointLight(0xfff1d6, 2.2, 400)); sol.add(new THREE.AmbientLight(0x404060, 0.5));
+      pick(sun, "Sun", "Our star · radius 696,340 km (109 × Earth)\nSurface about 5,500 °C\nLight takes 8 minutes 20 seconds to reach Earth"); tag(sun, "Sun", 130, "#ffd27a", 1.2);
+      const PL = [
+        { name: "Mars", tex: "mars", r: 0.9, orbit: 22, speed: 0.53, info: "Radius 3,390 km\n1 year = 687 Earth days\nHome of Olympus Mons, the tallest volcano in the Solar System" },
+        { name: "Earth", tex: "earth", r: 1.3, orbit: 15, speed: 1, info: "Our home · radius 6,371 km\n1 year = 365.25 days, 1 day = 24 hours\n150 million km from the Sun", moon: true },
+        { name: "Jupiter", tex: "jupiter", r: 3, orbit: 34, speed: 0.084, info: "Largest planet · radius 69,911 km\n1 year = 11.9 Earth years\nThe Great Red Spot is a storm bigger than Earth" },
+        { name: "Saturn", tex: "saturn", r: 2.6, orbit: 46, speed: 0.034, info: "Radius 58,232 km\nRings about 280,000 km wide but only ~10 m thick\n1 year = 29.5 Earth years", rings: true },
+      ];
+      const orbiters = [];
+      PL.forEach((q, i) => {
+        const ring = []; for (let k = 0; k <= 128; k++) { const a = k / 128 * 6.2832; ring.push(new THREE.Vector3(q.orbit * Math.cos(a), 0, q.orbit * Math.sin(a))); } sol.add(lineFrom(ring, 0x3a4070, 0.6));
+        const holder = new THREE.Group(); sol.add(holder);
+        const m = new THREE.Mesh(new THREE.SphereGeometry(q.r, 48, 32), new THREE.MeshStandardMaterial({ map: planetTex(q.tex), roughness: 0.9 })); m.userData.r = q.r; holder.add(m);
+        pick(m, q.name, q.info); tag(m, q.name, 60, "#e9eaf4", 0.9);
+        if (q.rings) { const rg = new THREE.Mesh(new THREE.RingGeometry(q.r * 1.3, q.r * 2.3, 96), new THREE.MeshBasicMaterial({ color: 0xd8c48f, transparent: true, opacity: 0.55, side: THREE.DoubleSide })); rg.rotation.x = -Math.PI / 2 + 0.45; m.add(rg); }
+        let moon = null; if (q.moon) { moon = new THREE.Mesh(new THREE.SphereGeometry(0.38, 32, 24), new THREE.MeshStandardMaterial({ map: planetTex("moon"), roughness: 1 })); moon.userData.r = 0.38; holder.add(moon); pick(moon, "Moon", "Radius 1,737 km\n384,400 km from Earth\nGoes around Earth every 27.3 days"); tag(moon, "Moon", 24, "#c9cbd6", 0.6); }
+        orbiters.push({ q, holder, m, moon, a: i * 1.7 });
+      });
+      const belt = new THREE.BufferGeometry(), an = 900, ap = new Float32Array(an * 3); for (let i = 0; i < an; i++) { const a = rr() * 6.283, d = 26 + rr() * 4; ap.set([d * Math.cos(a), (rr() - 0.5) * 1.2, d * Math.sin(a)], i * 3); } belt.setAttribute("position", new THREE.BufferAttribute(ap, 3));
+      const beltPts = new THREE.Points(belt, new THREE.PointsMaterial({ color: 0x9a8f80, size: 0.25 })); sol.add(beltPts); pick(beltPts, "Asteroid belt", "Millions of rocky pieces between Mars and Jupiter\nThe largest, Ceres, is 940 km wide");
+      const uniUpdate = (t, dt) => {
+        spinners.forEach((m, i) => m.rotateZ(dt * (0.02 + i * 0.004)));
+        orbiters.forEach((o) => { o.a += dt * o.q.speed * 0.35; o.holder.position.set(o.q.orbit * Math.cos(o.a), 0, -o.q.orbit * Math.sin(o.a)); o.m.rotation.y += dt * 0.8; if (o.moon) { const b = t * 2.2; o.moon.position.set(2.4 * Math.cos(b), 0.2, 2.4 * Math.sin(b)); } });
+        beltPts.rotation.y += dt * 0.03; milky.rotation.y += dt * 0.004;
+      };
+      return {
+        readout: "Event horizon r_s = 2GM/c² = " + fmt(rsKm, 1) + " km (" + p.mass + " M☉)\nZoom out to find galaxies and the Solar System\nClick anything to see its name · not to scale",
+        update(t, dt) {
+          uniUpdate(t, dt);
+          disk.material.uniforms.uTime.value = t * p.spin; halo.material.uniforms.uTime.value = t * p.spin;
+          halo.lookAt(camera.position); photon.lookAt(camera.position);
+          for (let i = 0; i < N; i++) { const s = st[i]; s.a += dt * p.spin * 2.2 * Math.pow(rs * 3 / s.r, 1.5); s.r -= dt * p.spin * 0.08 * rs * (rs * 3 / s.r); if (s.r < rs * 2.4) { s.r = rs * (6 + Math.random() * 3.3); s.a = Math.random() * 6.283; } pos[i * 3] = s.r * Math.cos(s.a); pos[i * 3 + 1] = s.y; pos[i * 3 + 2] = -s.r * Math.sin(s.a); }
+          pg.attributes.position.needsUpdate = true;
+        },
+      };
+    },
+  },
+  orbit: {
+    label: "Planet orbit", cam: { dist: 40, phi: 0.75, theta: 0.3 }, range: [8, 160],
+    params: [ { key: "e", label: "Eccentricity e", min: 0, max: 0.9, step: 0.01, value: 0.5, unit: "" }, { key: "a", label: "Semi-major axis a", min: 4, max: 16, step: 0.5, value: 11, unit: "AU" }, { key: "speed", label: "Speed", min: 0.2, max: 4, step: 0.1, value: 1, unit: "×" } ],
+    build(root, p) {
+      root.add(starfield()); lights(root);
+      const a = p.a, e = p.e, b = a * Math.sqrt(1 - e * e), c = a * e;
+      const sun = new THREE.Mesh(new THREE.SphereGeometry(1.2, 48, 32), new THREE.MeshBasicMaterial({ color: 0xffd27a })); root.add(sun); root.add(glowSprite("rgba(255,190,80,0.5)", 9));
+      const pl = new THREE.PointLight(0xfff0d0, 1.4, 200); root.add(pl);
+      const path = []; for (let i = 0; i <= 256; i++) { const E = i / 256 * 6.2832; path.push(new THREE.Vector3(a * Math.cos(E) - c, 0, b * Math.sin(E))); }
+      root.add(lineFrom(path, 0x74c7ff, 0.55));
+      const focus2 = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 8), new THREE.MeshBasicMaterial({ color: 0x9ba1c6 })); focus2.position.set(-2 * c, 0, 0); root.add(focus2);
+      const planet = new THREE.Mesh(new THREE.SphereGeometry(0.55, 32, 24), new THREE.MeshStandardMaterial({ color: 0x4f9dff, roughness: 0.6 })); root.add(planet);
+      pick(sun, "Star (at a focus)", "The star sits at one focus of the ellipse, not the centre"); pick(planet, "Planet", "Semi-major axis a = " + a + " AU, eccentricity e = " + e + "\nFastest at perihelion, slowest at aphelion"); pick(focus2, "Empty focus", "The other focus of the ellipse, 2ae = " + fmt(2 * c, 2) + " AU from the star");
+      tag(planet, "Planet", 40, "#74c7ff", 0.8); tag(sun, "Star", 40, "#ffd27a", 0.8);
+      const sweepGeo = new THREE.BufferGeometry(); const sweepPos = new Float32Array(64 * 9); sweepGeo.setAttribute("position", new THREE.BufferAttribute(sweepPos, 3));
+      const sweep = new THREE.Mesh(sweepGeo, new THREE.MeshBasicMaterial({ color: 0xf5a524, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false })); root.add(sweep);
+      const radius = lineFrom([new THREE.Vector3(), new THREE.Vector3()], 0xf5a524, 0.9); root.add(radius);
+      const T = Math.pow(a, 1.5);
+      let M = 0; const hist = [];
+      return {
+        readout: "Kepler: T² ∝ a³ → T = " + fmt(T, 2) + " years\nperihelion " + fmt(a - c, 2) + " AU · aphelion " + fmt(a + c, 2) + " AU\nShaded wedges sweep equal areas in equal times",
+        update(t, dt) {
+          M += dt * p.speed * 6.2832 / T * 6; let E = M; for (let k = 0; k < 8; k++) E = E - (E - e * Math.sin(E) - M) / (1 - e * Math.cos(E));
+          const x = a * Math.cos(E) - c, z = b * Math.sin(E); planet.position.set(x, 0, z);
+          radius.geometry.setFromPoints([new THREE.Vector3(), planet.position.clone()]);
+          hist.push(planet.position.clone()); if (hist.length > 40) hist.shift();
+          for (let i = 0; i < 63; i++) { const p0 = hist[Math.max(0, hist.length - 1 - i)], p1 = hist[Math.max(0, hist.length - 2 - i)]; sweepPos.set([0, 0, 0, p0.x, 0, p0.z, p1.x, 0, p1.z], i * 9); }
+          sweepGeo.attributes.position.needsUpdate = true;
+        },
+      };
+    },
+  },
+  projectile: {
+    label: "Projectile motion", cam: { dist: 70, phi: 1.2, theta: 0.9 }, range: [10, 300],
+    params: [ { key: "v", label: "Launch speed v", min: 5, max: 50, step: 1, value: 20, unit: "m/s" }, { key: "angle", label: "Angle θ", min: 5, max: 85, step: 1, value: 45, unit: "°" }, { key: "g", label: "Gravity g", min: 1.6, max: 24.8, step: 0.1, value: 9.8, unit: "m/s²" } ],
+    build(root, p) {
+      lights(root);
+      const th = p.angle * Math.PI / 180, vx = p.v * Math.cos(th), vy = p.v * Math.sin(th), Tf = 2 * vy / p.g, R = vx * Tf, H = vy * vy / (2 * p.g);
+      const S = 50 / Math.max(R, 2 * H, 10); // scene units per metre
+      root.add(gridFloor(60, 30));
+      const path = []; for (let i = 0; i <= 120; i++) { const t = Tf * i / 120; path.push(new THREE.Vector3(vx * t * S - 25, (vy * t - 0.5 * p.g * t * t) * S, 0)); }
+      const dashed = new THREE.Line(new THREE.BufferGeometry().setFromPoints(path), new THREE.LineDashedMaterial({ color: 0x74c7ff, dashSize: 0.8, gapSize: 0.5 })); dashed.computeLineDistances(); root.add(dashed);
+      const ball = new THREE.Mesh(new THREE.SphereGeometry(0.8, 32, 24), new THREE.MeshStandardMaterial({ color: 0xf5a524, roughness: 0.35 })); root.add(ball);
+      pick(ball, "Projectile", "Launched at " + p.v + " m/s, " + p.angle + "°\nHorizontal speed stays " + fmt(vx, 2) + " m/s\nVertical speed changes by g = " + p.g + " m/s² every second");
+      const vArrow = arrow(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 4, 0xffffff); root.add(vArrow);
+      const hLine = lineFrom([new THREE.Vector3(R / 2 * S - 25, 0, 0), new THREE.Vector3(R / 2 * S - 25, H * S, 0)], 0xf5a524, 0.6); root.add(hLine);
+      let t = 0;
+      return {
+        readout: "Range R = v² sin2θ / g = " + fmt(R, 1) + " m\nMax height H = v² sin²θ / 2g = " + fmt(H, 1) + " m\nFlight time T = 2v sinθ / g = " + fmt(Tf, 2) + " s",
+        update(_, dt) { t += dt; if (t > Tf + 0.8) t = 0; const tt = Math.min(t, Tf); const x = vx * tt, y = vy * tt - 0.5 * p.g * tt * tt; ball.position.set(x * S - 25, Math.max(0, y) * S + 0.8, 0); const vyt = vy - p.g * tt; const len = Math.hypot(vx, vyt) * S * 0.12 + 0.5; vArrow.position.copy(ball.position); vArrow.setDirection(new THREE.Vector3(vx, vyt, 0).normalize()); vArrow.setLength(len, len * 0.3, len * 0.18); },
+      };
+    },
+  },
+  pendulum: {
+    label: "Simple pendulum", cam: { dist: 26, phi: 1.45, theta: 0.25 }, range: [6, 120],
+    params: [ { key: "L", label: "Length L", min: 0.5, max: 5, step: 0.1, value: 2, unit: "m" }, { key: "theta0", label: "Start angle θ₀", min: 5, max: 170, step: 1, value: 40, unit: "°" }, { key: "damping", label: "Damping", min: 0, max: 0.8, step: 0.01, value: 0.05, unit: "" } ],
+    build(root, p) {
+      lights(root);
+      const S = 9 / p.L, Ls = p.L * S, g = 9.8, top = new THREE.Vector3(0, 6, 0);
+      root.add(gridFloor(30, 15, -6));
+      const pivot = new THREE.Mesh(new THREE.BoxGeometry(3, 0.25, 0.6), new THREE.MeshStandardMaterial({ color: 0x3a3f6a })); pivot.position.copy(top); root.add(pivot);
+      const rod = lineFrom([top, top], 0xe9eaf4); root.add(rod);
+      const bob = new THREE.Mesh(new THREE.SphereGeometry(0.7, 32, 24), new THREE.MeshStandardMaterial({ color: 0xf5a524, metalness: 0.3, roughness: 0.3 })); root.add(bob);
+      pick(bob, "Pendulum bob", "String length L = " + p.L + " m, released at " + p.theta0 + "°\nSmall-angle period T = 2π√(L/g) = " + fmt(2 * Math.PI * Math.sqrt(p.L / 9.8), 2) + " s");
+      const trailPts = []; const trail = lineFrom([top, top], 0x74c7ff, 0.6); root.add(trail);
+      let th = p.theta0 * Math.PI / 180, w = 0;
+      const acc = (a, v) => -(g / p.L) * Math.sin(a) - p.damping * v;
+      const T0 = 2 * Math.PI * Math.sqrt(p.L / g);
+      return {
+        readout: "Small-angle period T = 2π√(L/g) = " + fmt(T0, 2) + " s\nθ'' = −(g/L) sinθ − bθ' (solved with RK4)",
+        update(_, dt) {
+          const h = Math.min(dt, 0.03); for (let k = 0; k < 2; k++) { const k1a = w, k1v = acc(th, w), k2a = w + k1v * h / 2, k2v = acc(th + k1a * h / 2, w + k1v * h / 2), k3a = w + k2v * h / 2, k3v = acc(th + k2a * h / 2, w + k2v * h / 2), k4a = w + k3v * h, k4v = acc(th + k3a * h, w + k3v * h); th += h / 6 * (k1a + 2 * k2a + 2 * k3a + k4a); w += h / 6 * (k1v + 2 * k2v + 2 * k3v + k4v); }
+          const pos = new THREE.Vector3(top.x + Ls * Math.sin(th), top.y - Ls * Math.cos(th), 0); bob.position.copy(pos); rod.geometry.setFromPoints([top, pos]);
+          trailPts.push(pos.clone()); if (trailPts.length > 120) trailPts.shift(); trail.geometry.setFromPoints(trailPts);
+        },
+      };
+    },
+  },
+  waves: {
+    label: "Wave interference", cam: { dist: 34, phi: 0.9, theta: 0.5 }, range: [8, 150],
+    params: [ { key: "freq", label: "Frequency", min: 0.3, max: 3, step: 0.1, value: 1.2, unit: "Hz" }, { key: "sep", label: "Source gap d", min: 0, max: 12, step: 0.5, value: 6, unit: "units" }, { key: "lambda", label: "Wavelength λ", min: 1, max: 8, step: 0.1, value: 3, unit: "units" } ],
+    build(root, p) {
+      lights(root);
+      const size = 30, seg = 140, geo = new THREE.PlaneGeometry(size, size, seg, seg); geo.rotateX(-Math.PI / 2);
+      const cols = new Float32Array(geo.attributes.position.count * 3); geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+      const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.5, metalness: 0.1, side: THREE.DoubleSide })); root.add(mesh);
+      const s1 = new THREE.Vector3(-p.sep / 2, 0, 0), s2 = new THREE.Vector3(p.sep / 2, 0, 0);
+      [s1, s2].forEach((s) => { const m = new THREE.Mesh(new THREE.SphereGeometry(0.35, 16, 12), new THREE.MeshBasicMaterial({ color: 0xf5a524 })); m.position.copy(s); m.position.y = 1.2; root.add(m); });
+      const k = 2 * Math.PI / p.lambda, om = 2 * Math.PI * p.freq, P = geo.attributes.position, cA = new THREE.Color(0x2a3a8a), cB = new THREE.Color(0xf5a524), tmp = new THREE.Color();
+      return {
+        readout: "y = A sin(kr₁ − ωt) + A sin(kr₂ − ωt)\nBright where r₂ − r₁ = mλ, dark where = (m + ½)λ\nk = 2π/λ = " + fmt(k, 2),
+        update(t) {
+          for (let i = 0; i < P.count; i++) { const x = P.getX(i), z = P.getZ(i); const r1 = Math.hypot(x - s1.x, z), r2 = Math.hypot(x - s2.x, z); const y = 0.55 * (Math.sin(k * r1 - om * t) / Math.sqrt(1 + r1 * 0.15) + Math.sin(k * r2 - om * t) / Math.sqrt(1 + r2 * 0.15)); P.setY(i, y); tmp.copy(cA).lerp(cB, Math.min(1, Math.max(0, (y + 1) / 2))); cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b; }
+          P.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.computeVertexNormals();
+        },
+      };
+    },
+  },
+  surface: {
+    label: "3D surface", cam: { dist: 30, phi: 1.0, theta: 0.7 }, range: [6, 150],
+    params: [ { key: "speed", label: "Animate t", min: 0, max: 3, step: 0.1, value: 1, unit: "×" }, { key: "height", label: "Height scale", min: 0.2, max: 3, step: 0.1, value: 1, unit: "×" } ],
+    defaults: { expr: "sin(x)*cos(y)*cos(t)", range: 6 },
+    build(root, p) {
+      lights(root);
+      let f; try { f = compileExpr(p.expr, ["x", "y", "t"]); } catch (e) { f = compileExpr("sin(x)*cos(y)", ["x", "y", "t"]); }
+      const R = Math.max(1, Math.min(50, Number(p.range) || 6)), size = 20, seg = 110, geo = new THREE.PlaneGeometry(size, size, seg, seg); geo.rotateX(-Math.PI / 2);
+      const cols = new Float32Array(geo.attributes.position.count * 3); geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+      root.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, side: THREE.DoubleSide })));
+      const wire = new THREE.LineSegments(new THREE.WireframeGeometry(new THREE.PlaneGeometry(size, size, 20, 20).rotateX(-Math.PI / 2)), new THREE.LineBasicMaterial({ color: 0x3a3f6a, transparent: true, opacity: 0.4 })); wire.position.y = -0.02; root.add(wire);
+      root.add(arrow(new THREE.Vector3(1, 0, 0), new THREE.Vector3(-11, 0, 0), 23, 0xff8a7a)); root.add(arrow(new THREE.Vector3(0, 0, -1), new THREE.Vector3(0, 0, 11), 23, 0x74c7ff)); root.add(arrow(new THREE.Vector3(0, 1, 0), new THREE.Vector3(0, -6, 0), 13, 0x9bffb0));
+      const P = geo.attributes.position, cLow = new THREE.Color(0x3a2a8a), cHigh = new THREE.Color(0xf5a524), tmp = new THREE.Color(); const usesT = /\bt\b/.test(p.expr);
+      let tt = 0, drawn = false;
+      const draw = () => { let lo = Infinity, hi = -Infinity; const zs = new Float32Array(P.count); for (let i = 0; i < P.count; i++) { const x = P.getX(i) / (size / 2) * R, y = -P.getZ(i) / (size / 2) * R; let z = f({ x, y, t: tt }); if (!isFinite(z)) z = 0; zs[i] = z; if (z < lo) lo = z; if (z > hi) hi = z; } const span = Math.max(1e-6, hi - lo), sc = 6 / Math.max(Math.abs(lo), Math.abs(hi), 1) * p.height; for (let i = 0; i < P.count; i++) { P.setY(i, zs[i] * sc); tmp.copy(cLow).lerp(cHigh, (zs[i] - lo) / span); cols[i * 3] = tmp.r; cols[i * 3 + 1] = tmp.g; cols[i * 3 + 2] = tmp.b; } P.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.computeVertexNormals(); };
+      return {
+        readout: "z = " + p.expr + "\nx, y ∈ [−" + R + ", " + R + "]" + (usesT ? " · animated in t" : ""),
+        update(_, dt) { if (usesT || !drawn) { tt += dt * p.speed; draw(); drawn = true; } },
+      };
+    },
+  },
+  atom: {
+    label: "Bohr atom", cam: { dist: 30, phi: 1.1, theta: 0.5 }, range: [6, 120],
+    params: [ { key: "Z", label: "Atomic number Z", min: 1, max: 20, step: 1, value: 6, unit: "" }, { key: "speed", label: "Speed", min: 0.2, max: 3, step: 0.1, value: 1, unit: "×" } ],
+    build(root, p) {
+      lights(root); root.add(starfield(600));
+      const Z = Math.round(p.Z), N = Math.round(Z * 1.08), nuc = new THREE.Group(); root.add(nuc);
+      const golden = Math.PI * (3 - Math.sqrt(5)), tot = Z + N, rN = 0.45 * Math.cbrt(tot);
+      for (let i = 0; i < tot; i++) { const y = 1 - (i / Math.max(1, tot - 1)) * 2, rad = Math.sqrt(1 - y * y), a = golden * i, s = new THREE.Mesh(new THREE.SphereGeometry(0.34, 16, 12), new THREE.MeshStandardMaterial({ color: i % 2 ? 0xff6b5a : 0x9aa6c8, roughness: 0.4 })); s.position.set(Math.cos(a) * rad * rN, y * rN, Math.sin(a) * rad * rN); nuc.add(s); }
+      pick(nuc, "Nucleus", Z + " protons (red) and " + N + " neutrons (grey)\nHolds almost all of the atom's mass");
+      const caps = [2, 8, 8, 2], shells = []; let left = Z;
+      for (let n = 0; n < caps.length && left > 0; n++) { const k = Math.min(caps[n], left); left -= k; shells.push(k); }
+      const electrons = [];
+      shells.forEach((k, n) => { const r = 3.2 + n * 2.8, tilt = new THREE.Group(); tilt.rotation.set(0.35 * (n + 1), 0.6 * n, 0.2 * n); root.add(tilt); const ring = []; for (let i = 0; i <= 128; i++) { const a = i / 128 * 6.2832; ring.push(new THREE.Vector3(r * Math.cos(a), 0, r * Math.sin(a))); } tilt.add(lineFrom(ring, 0x74c7ff, 0.35)); for (let i = 0; i < k; i++) { const e = new THREE.Mesh(new THREE.SphereGeometry(0.22, 16, 12), new THREE.MeshBasicMaterial({ color: 0x74c7ff })); tilt.add(e); pick(e, "Electron", "Shell n = " + (n + 1) + " (holds up to " + caps[n] + ")\nEnergy Eₙ = −13.6 Z²/n² eV"); electrons.push({ m: e, r, a: i / k * 6.2832, w: 1.6 / Math.pow(n + 1, 1.5) }); } });
+      return {
+        readout: "Z = " + Z + " · shells " + shells.join(", ") + "\nBohr: rₙ = n² a₀ / Z · Eₙ = −13.6 Z² / n² eV\n(Simplified picture; real electrons form orbitals)",
+        update(t, dt) { nuc.rotation.y += dt * 0.3; electrons.forEach((e) => { e.a += dt * e.w * p.speed * 2; e.m.position.set(e.r * Math.cos(e.a), 0, e.r * Math.sin(e.a)); }); },
+      };
+    },
+  },
+  field: {
+    label: "Electric field", cam: { dist: 30, phi: 0.5, theta: 0.0 }, range: [6, 150],
+    params: [ { key: "q1", label: "Charge q₁", min: -5, max: 5, step: 0.5, value: 2, unit: "μC" }, { key: "q2", label: "Charge q₂", min: -5, max: 5, step: 0.5, value: -2, unit: "μC" }, { key: "d", label: "Separation d", min: 2, max: 14, step: 0.5, value: 8, unit: "cm" } ],
+    build(root, p) {
+      lights(root); root.add(gridFloor(32, 16, -0.05));
+      const qs = [{ q: p.q1, x: -p.d / 2 }, { q: p.q2, x: p.d / 2 }];
+      qs.forEach((c) => { const col = c.q > 0 ? 0xff6b5a : c.q < 0 ? 0x74c7ff : 0x9ba1c6; const m = new THREE.Mesh(new THREE.SphereGeometry(0.45 + Math.abs(c.q) * 0.08, 24, 16), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: 0.4 })); m.position.set(c.x, 0, 0); root.add(m); pick(m, c.q > 0 ? "Positive charge" : c.q < 0 ? "Negative charge" : "Neutral", "q = " + c.q + " μC\nField lines " + (c.q > 0 ? "leave" : "end on") + " this charge"); });
+      const E = (x, z) => { let ex = 0, ez = 0; for (const c of qs) { const dx = x - c.x, dz = z, r2 = dx * dx + dz * dz + 0.02, r3 = r2 * Math.sqrt(r2); ex += c.q * dx / r3; ez += c.q * dz / r3; } return [ex, ez]; };
+      const sources = qs.filter((c) => c.q !== 0); const startQ = sources.some((c) => c.q > 0) ? sources.filter((c) => c.q > 0) : sources; const dirSign = startQ.length && startQ[0].q > 0 ? 1 : -1;
+      startQ.forEach((c) => { const nLines = Math.max(8, Math.round(Math.abs(c.q) * 6)); for (let i = 0; i < nLines; i++) { const a = i / nLines * 6.2832; let x = c.x + 0.6 * Math.cos(a), z = 0.6 * Math.sin(a); const pts = [new THREE.Vector3(x, 0.02, z)]; for (let s = 0; s < 500; s++) { const [ex, ez] = E(x, z), m = Math.hypot(ex, ez); if (m < 1e-6) break; x += dirSign * 0.12 * ex / m; z += dirSign * 0.12 * ez / m; pts.push(new THREE.Vector3(x, 0.02, z)); if (Math.abs(x) > 16 || Math.abs(z) > 16) break; if (qs.some((o) => o !== c && o.q !== 0 && Math.hypot(x - o.x, z) < 0.4)) break; } root.add(lineFrom(pts, 0xf5a524, 0.85)); } });
+      const arrows = new THREE.Group(); root.add(arrows);
+      for (let gx = -14; gx <= 14; gx += 2) for (let gz = -12; gz <= 12; gz += 2) { const [ex, ez] = E(gx, gz), m = Math.hypot(ex, ez); if (m < 1e-6 || qs.some((c) => Math.hypot(gx - c.x, gz) < 1)) continue; const len = Math.min(1.4, 0.35 + Math.log10(1 + m * 20) * 0.5); arrows.add(arrow(new THREE.Vector3(ex, 0, ez), new THREE.Vector3(gx, 0.02, gz), len, 0x6b72a8, 0.06)); }
+      const kq = 8.99e9 * 1e-12; const Fmag = Math.abs(kq * p.q1 * p.q2 * 1e0 / Math.pow(p.d / 100, 2));
+      return {
+        readout: "Coulomb: F = k q₁q₂ / d² = " + fmt(Fmag, 2) + " N" + (p.q1 * p.q2 < 0 ? " (attract)" : p.q1 * p.q2 > 0 ? " (repel)" : "") + "\nE = k q / r² · field lines leave + and end on −",
+        update(t) { arrows.children.forEach((a, i) => { a.scale.setScalar(0.92 + 0.08 * Math.sin(t * 2 + i * 0.3)); }); },
+      };
+    },
+  },
+  vectors: {
+    label: "Vectors", cam: { dist: 22, phi: 1.05, theta: 0.8 }, range: [5, 120],
+    params: [ { key: "spin", label: "Auto-rotate", min: 0, max: 1, step: 0.05, value: 0.2, unit: "" } ],
+    defaults: { vectors: [[3, 1, 0, "A"], [1, 2, 2, "B"]], show_sum: true, show_cross: true },
+    build(root, p) {
+      lights(root); root.add(gridFloor(20, 20));
+      root.add(arrow(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 8, 0xff8a7a, 0.08)); root.add(arrow(new THREE.Vector3(0, 1, 0), new THREE.Vector3(), 8, 0x9bffb0, 0.08)); root.add(arrow(new THREE.Vector3(0, 0, 1), new THREE.Vector3(), 8, 0x74c7ff, 0.08));
+      const list = (Array.isArray(p.vectors) ? p.vectors : []).slice(0, 6).map((v) => ({ x: +v[0] || 0, y: +v[2] || 0, z: +v[1] || 0, label: String(v[3] || "") }));
+      const maxLen = Math.max(1, ...list.map((v) => Math.hypot(v.x, v.y, v.z))); const S = 7 / maxLen;
+      const colors = [0xf5a524, 0x74c7ff, 0xff8a7a, 0x9bffb0, 0xd59bff, 0xffffff]; const lines = [];
+      list.forEach((v, i) => { const vec = new THREE.Vector3(v.x, v.y, v.z); if (vec.length() > 0) root.add(arrow(vec, new THREE.Vector3(), vec.length() * S, colors[i % 6], 0.12)); lines.push((v.label || "v" + (i + 1)) + " = (" + [v.x, v.z, v.y].map((n) => fmt(n)).join(", ") + ")  |" + (v.label || "v" + (i + 1)) + "| = " + fmt(vec.length())); });
+      if (list.length >= 2) {
+        const a = new THREE.Vector3(list[0].x, list[0].y, list[0].z), b = new THREE.Vector3(list[1].x, list[1].y, list[1].z);
+        if (p.show_sum !== false) { const s = a.clone().add(b); if (s.length() > 0) root.add(arrow(s, new THREE.Vector3(), s.length() * S, 0xffffff, 0.12)); lines.push("A + B = (" + [s.x, s.z, s.y].map((n) => fmt(n)).join(", ") + ")"); root.add(lineFrom([a.clone().multiplyScalar(S), s.clone().multiplyScalar(S)], 0x9ba1c6, 0.5)); root.add(lineFrom([b.clone().multiplyScalar(S), s.clone().multiplyScalar(S)], 0x9ba1c6, 0.5)); }
+        const dot = a.dot(b); const ang = Math.acos(Math.max(-1, Math.min(1, dot / (a.length() * b.length() || 1)))) * 180 / Math.PI; lines.push("A · B = " + fmt(dot) + " · angle = " + fmt(ang, 1) + "°");
+        if (p.show_cross !== false) { const aa = new THREE.Vector3(list[0].x, list[0].z, list[0].y), bb = new THREE.Vector3(list[1].x, list[1].z, list[1].y), cr = aa.clone().cross(bb); const crS = new THREE.Vector3(cr.x, cr.z, cr.y); if (crS.length() > 0) root.add(arrow(crS, new THREE.Vector3(), Math.min(crS.length() * S, 9), 0xd59bff, 0.12)); lines.push("A × B = (" + [cr.x, cr.y, cr.z].map((n) => fmt(n)).join(", ") + ")"); }
+      }
+      return { readout: lines.join("\n"), update(_, dt) { root.rotation.y += dt * p.spin * 0.5; } };
+    },
+  },
+  custom: {
+    label: "3D model", cam: { dist: 34, phi: 1.05, theta: 0.75 }, range: [6, 220], params: [],
+    defaults: { objects: [], range: 5, note: "", sliders: [], title: "", view: "" },
+    paramList(o) { return cleanSliders(o.sliders).concat([{ key: "speed", label: "Animation speed", min: 0, max: 3, step: 0.1, value: 1, unit: "×" }]); },
+    build(root, p) {
+      lights(root);
+      const R = Math.min(1e4, Math.max(0.2, Math.abs(constVal(p.range, 5)) || 5)), W = 10 / R;
+      const M = (x, y, z) => new THREE.Vector3(x * W, z * W, -y * W);
+      const sliderNames = cleanSliders(p.sliders).map((q) => q.key);
+      const VARS = ["x", "y", "z", "u", "v", "s", "t"].concat(sliderNames);
+      const base = {}; sliderNames.forEach((n) => { base[n] = p[n]; });
+      const fresh = () => Object.assign({ t: 0, x: 0, y: 0, z: 0, u: 0, v: 0, s: 0 }, base);
+      const ex = (v, d) => { if (typeof v === "number" && isFinite(v)) return { f: () => v, dyn: false }; if (typeof v === "string" && v.trim()) { try { return { f: compileExpr(v, VARS), dyn: /\bt\b/.test(v) }; } catch (e) { /* bad expression: use default */ } } return { f: () => d, dyn: false }; };
+      const vec = (arr, d = [0, 0, 0]) => { const a = Array.isArray(arr) ? arr : d; const c = [0, 1, 2].map((i) => ex(a[i], d[i])); const safe = (q) => (isFinite(q) ? q : 0); return { at: (vs) => M(safe(c[0].f(vs)), safe(c[1].f(vs)), safe(c[2].f(vs))), dyn: c.some((k) => k.dyn) }; };
+      const LOWC = new THREE.Color(0x3a2a8a), HIGHC = new THREE.Color(0xf5a524), tmpC = new THREE.Color();
+
+      root.add(gridFloor(20, 20));
+      const axisLen = 11.5;
+      [[M(1, 0, 0).normalize(), 0xff8a7a, "x"], [M(0, 1, 0).normalize(), 0x9bffb0, "y"], [M(0, 0, 1).normalize(), 0x74c7ff, "z"]].forEach(([d, c, n]) => {
+        root.add(arrow(d, d.clone().multiplyScalar(-axisLen), axisLen * 2, c, 0.1));
+        const lb = textSprite(n, "#" + new THREE.Color(c).getHexString(), 0.9); lb.position.copy(d.clone().multiplyScalar(axisLen + 0.9)); root.add(lb);
+      });
+      const tick = niceStep(2 * R);
+      for (let v = -Math.floor(R / tick) * tick; v <= R + 1e-9; v += tick) { if (Math.abs(v) < tick * 1e-6) continue; [M(v, 0, 0), M(0, v, 0), M(0, 0, v)].forEach((pp) => { const s = textSprite(fmt(v, 3), "#9ba1c6", 0.62); s.position.copy(pp).add(new THREE.Vector3(0.25, 0.25, 0.25)); root.add(s); }); }
+
+      const updaters = [];
+      const objs = (Array.isArray(p.objects) ? p.objects : []).slice(0, 40);
+      const shell = (o, color, opacity) => new THREE.MeshStandardMaterial({ color, roughness: 0.45, metalness: 0.1, transparent: opacity < 1, opacity, side: THREE.DoubleSide, wireframe: !!o.wireframe, depthWrite: opacity >= 1 });
+      const edges = (mesh, color) => { const e = new THREE.LineSegments(new THREE.EdgesGeometry(mesh.geometry, 25), new THREE.LineBasicMaterial({ color, transparent: true, opacity: 0.8 })); mesh.add(e); };
+      const label = (o, color) => { if (!o.label) return null; const s = textSprite(String(o.label).slice(0, 40), "#" + color.getHexString(), 0.95); root.add(s); return s; };
+      const place = (lbl, pos) => { if (lbl) lbl.position.copy(pos).add(new THREE.Vector3(0.35, 0.55, 0)); };
+
+      objs.forEach((o, i) => {
+        if (!o || typeof o !== "object") return;
+        try {
+          const kind = String(o.kind || "");
+          const color = /^#[0-9a-fA-F]{6}$/.test(String(o.color)) ? new THREE.Color(String(o.color)) : new THREE.Color(PALETTE[i % PALETTE.length]);
+          const filled = ["surface", "parametric_surface", "plane", "polygon"].includes(kind);
+          const opacity = Math.min(1, Math.max(0.08, isFinite(Number(o.opacity)) && o.opacity !== null && o.opacity !== undefined ? Number(o.opacity) : filled ? 0.85 : 1));
+          const lbl = label(o, color);
+          const vs0 = fresh();
+          let main = null, facts = "";
+          const mc = (q) => "(" + [q.x / W, -q.z / W, q.y / W].map((n) => fmt(n, 3)).join(", ") + ")";
+          if (kind === "surface" || kind === "parametric_surface") {
+            const para = kind === "parametric_surface";
+            const fx = ex(o.x, 0), fy = ex(o.y, 0), fz = ex(o.z, 0);
+            const ur = para ? range2(o.u_range, 0, 2 * Math.PI) : range2(o.x_range, -R, R), vr = para ? range2(o.v_range, 0, Math.PI) : range2(o.y_range, -R, R);
+            const nu = para ? 72 : 70, nv = para ? 48 : 70;
+            const geo = new THREE.PlaneGeometry(1, 1, nu, nv), P = geo.attributes.position, cols = new Float32Array(P.count * 3); geo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+            const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: !o.color, color: o.color ? color : 0xffffff, roughness: 0.5, side: THREE.DoubleSide, transparent: opacity < 1, opacity, wireframe: !!o.wireframe, depthWrite: opacity >= 1 })); root.add(mesh);
+            main = mesh; facts = para ? "x = " + o.x + "\ny = " + o.y + "\nz = " + o.z : "z = " + o.z;
+            const fill = (vs) => {
+              const pts = []; let lo = Infinity, hi = -Infinity;
+              for (let j = 0; j <= nv; j++) for (let k = 0; k <= nu; k++) {
+                const a = ur[0] + (ur[1] - ur[0]) * k / nu, b = vr[0] + (vr[1] - vr[0]) * j / nv; let X, Y, Z;
+                if (para) { vs.u = a; vs.v = b; X = fx.f(vs); Y = fy.f(vs); Z = fz.f(vs); } else { vs.x = a; vs.y = b; X = a; Y = b; Z = fz.f(vs); }
+                const cl = (q) => (isFinite(q) ? Math.max(-R * 4, Math.min(R * 4, q)) : 0); X = cl(X); Y = cl(Y); Z = cl(Z);
+                pts.push(X, Y, Z); if (Z < lo) lo = Z; if (Z > hi) hi = Z;
+              }
+              for (let idx = 0; idx < P.count; idx++) { const w = M(pts[idx * 3], pts[idx * 3 + 1], pts[idx * 3 + 2]); P.setXYZ(idx, w.x, w.y, w.z); tmpC.copy(LOWC).lerp(HIGHC, hi > lo ? (pts[idx * 3 + 2] - lo) / (hi - lo) : 0.5); cols[idx * 3] = tmpC.r; cols[idx * 3 + 1] = tmpC.g; cols[idx * 3 + 2] = tmpC.b; }
+              P.needsUpdate = true; geo.attributes.color.needsUpdate = true; geo.computeVertexNormals(); geo.computeBoundingSphere();
+              if (lbl) { const mid = Math.floor(P.count / 2); place(lbl, new THREE.Vector3(P.getX(mid), P.getY(mid), P.getZ(mid))); }
+            };
+            fill(vs0);
+            if (fx.dyn || fy.dyn || fz.dyn) updaters.push(fill);
+          } else if (kind === "curve") {
+            const fx = ex(o.x, 0), fy = ex(o.y, 0), fz = ex(o.z, 0), sr = range2(o.s_range, -R, R), N = 400;
+            const sample = (vs) => { const out = []; for (let k = 0; k <= N; k++) { vs.s = sr[0] + (sr[1] - sr[0]) * k / N; const X = fx.f(vs), Y = fy.f(vs), Z = fz.f(vs); if (isFinite(X) && isFinite(Y) && isFinite(Z) && Math.abs(X) < R * 4 && Math.abs(Y) < R * 4 && Math.abs(Z) < R * 4) out.push(M(X, Y, Z)); } return out; };
+            const dyn = fx.dyn || fy.dyn || fz.dyn; let pts = sample(vs0);
+            let line;
+            if (!dyn && pts.length > 3) { const cv = new THREE.CatmullRomCurve3(pts); line = new THREE.Mesh(new THREE.TubeGeometry(cv, Math.min(600, pts.length * 2), 0.06, 8, false), new THREE.MeshStandardMaterial({ color, roughness: 0.4, emissive: color, emissiveIntensity: 0.25 })); line.add(new THREE.Mesh(new THREE.TubeGeometry(cv, 200, 0.4, 6, false), new THREE.MeshBasicMaterial({ visible: false }))); }
+            else { line = lineFrom(pts.length ? pts : [new THREE.Vector3(), new THREE.Vector3()], color.getHex()); }
+            root.add(line); if (pts.length) place(lbl, pts[pts.length - 1]);
+            main = line; facts = "x(s) = " + o.x + "\ny(s) = " + o.y + "\nz(s) = " + o.z + "\ns from " + fmt(sr[0], 3) + " to " + fmt(sr[1], 3);
+            let dot = null; if (o.trace) { dot = new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 14), new THREE.MeshBasicMaterial({ color: 0xffffff })); root.add(dot); }
+            let phase = 0;
+            updaters.push((vs, dt) => {
+              if (dyn) { pts = sample(vs); if (pts.length) line.geometry.setFromPoints(pts); }
+              if (dot && pts.length) { phase = (phase + dt * 0.15 * (p.speed || 1)) % 1; dot.position.copy(pts[Math.floor(phase * (pts.length - 1))]); }
+            });
+          } else if (kind === "point" || kind === "label") {
+            const at = vec(o.at); const pos = at.at(vs0);
+            let dot = null; if (kind === "point") { dot = new THREE.Mesh(new THREE.SphereGeometry(0.2, 20, 14), new THREE.MeshBasicMaterial({ color })); dot.position.copy(pos); root.add(dot); main = dot; facts = "Point " + mc(pos); }
+            let txt = lbl; if (kind === "label" && o.text) { txt = textSprite(String(o.text).slice(0, 60), "#" + color.getHexString(), 0.7); root.add(txt); }
+            const upd = (vs) => { const q = at.at(vs); if (dot) dot.position.copy(q); if (txt) { if (kind === "label") txt.position.copy(q); else place(txt, q); } };
+            upd(vs0); if (at.dyn) updaters.push(upd);
+          } else if (kind === "vector") {
+            const fr = vec(o.from), to = vec(o.to, [1, 0, 0]);
+            const ar = arrow(new THREE.Vector3(1, 0, 0), new THREE.Vector3(), 1, color.getHex(), 0.1); root.add(ar);
+            const upd = (vs) => { const a = fr.at(vs), b = to.at(vs), d = b.clone().sub(a), L = d.length(); ar.position.copy(a); if (L > 1e-6) { ar.setDirection(d.normalize()); ar.setLength(L, Math.min(L * 0.25, 0.8), Math.min(L * 0.15, 0.45)); } ar.visible = L > 1e-6; place(lbl, b); };
+            upd(vs0); if (fr.dyn || to.dyn) updaters.push(upd);
+            { const a = fr.at(vs0), b = to.at(vs0); main = ar; facts = "From " + mc(a) + " to " + mc(b) + "\nLength = " + fmt(a.distanceTo(b) / W, 3); }
+          } else if (kind === "line" || kind === "polygon") {
+            const ps = (Array.isArray(o.points) ? o.points : []).slice(0, 200).map((q) => vec(q)); if (ps.length < 2) return;
+            const ln = lineFrom(ps.map((q) => q.at(vs0)), color.getHex()); root.add(ln);
+            let fillMesh = null;
+            if (kind === "polygon" && ps.length >= 3) { const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.BufferAttribute(new Float32Array((ps.length - 2) * 9), 3)); fillMesh = new THREE.Mesh(g, shell(o, color, opacity)); root.add(fillMesh); }
+            const upd = (vs) => { const pts = ps.map((q) => q.at(vs)); if (kind === "polygon") pts.push(pts[0]); ln.geometry.setFromPoints(pts); if (fillMesh) { const arr = fillMesh.geometry.attributes.position.array; for (let k = 1; k < ps.length - 1; k++) { [pts[0], pts[k], pts[k + 1]].forEach((q, j) => arr.set([q.x, q.y, q.z], ((k - 1) * 3 + j) * 3)); } fillMesh.geometry.attributes.position.needsUpdate = true; fillMesh.geometry.computeVertexNormals(); fillMesh.geometry.computeBoundingSphere(); } const c = pts.reduce((acc, q) => acc.add(q), new THREE.Vector3()).multiplyScalar(1 / pts.length); place(lbl, kind === "line" ? pts[pts.length - 1].clone().lerp(pts[0], 0.5) : c); };
+            upd(vs0); if (ps.some((q) => q.dyn)) updaters.push(upd);
+            main = fillMesh || ln; facts = kind === "polygon" ? ps.length + " corners: " + ps.map((q) => mc(q.at(vs0))).join(", ") : "Through " + ps.map((q) => mc(q.at(vs0))).join(", ");
+          } else if (kind === "polyhedron") {
+            const ps = (Array.isArray(o.points) ? o.points : []).slice(0, 200).map((q) => vec(q).at(vs0)); const faces = (Array.isArray(o.faces) ? o.faces : []).slice(0, 300);
+            const tri = []; faces.forEach((f) => { if (!Array.isArray(f)) return; const ids = f.map((k) => Math.round(Number(k))).filter((k) => k >= 0 && k < ps.length); for (let k = 1; k < ids.length - 1; k++) tri.push(ps[ids[0]], ps[ids[k]], ps[ids[k + 1]]); });
+            if (!tri.length) return;
+            const g = new THREE.BufferGeometry().setFromPoints(tri); g.computeVertexNormals();
+            const mesh = new THREE.Mesh(g, shell(o, color, Math.min(opacity, o.opacity === undefined ? 0.8 : opacity))); root.add(mesh); edges(mesh, 0xe9eaf4);
+            main = mesh; facts = ps.length + " corners, " + faces.length + " faces";
+            place(lbl, ps.reduce((acc, q) => acc.add(q.clone()), new THREE.Vector3()).multiplyScalar(1 / ps.length));
+          } else if (["sphere", "box", "cylinder", "cone", "torus"].includes(kind)) {
+            const center = vec(o.center), r = ex(o.radius, 1), h = ex(o.height, 2), tube = ex(o.tube, 0.3), sz = vec(o.size, [1, 1, 1]);
+            let geo;
+            const v0 = vs0, rr = Math.abs(r.f(v0)) * W || 0.1, hh = Math.abs(h.f(v0)) * W || 0.1;
+            if (kind === "sphere") geo = new THREE.SphereGeometry(rr, 48, 32);
+            else if (kind === "box") { const s3 = sz.at(v0); geo = new THREE.BoxGeometry(Math.abs(s3.x) || 0.1, Math.abs(s3.y) || 0.1, Math.abs(s3.z) || 0.1); }
+            else if (kind === "cylinder") geo = new THREE.CylinderGeometry(rr, rr, hh, 64, 1);
+            else if (kind === "cone") geo = new THREE.ConeGeometry(rr, hh, 64, 1);
+            else { geo = new THREE.TorusGeometry(rr, Math.abs(tube.f(v0)) * W || 0.05, 24, 96); geo.rotateX(Math.PI / 2); }
+            const mesh = new THREE.Mesh(geo, shell(o, color, opacity === 1 && o.opacity === undefined ? 0.92 : opacity)); root.add(mesh);
+            if (kind !== "sphere" && kind !== "torus" && !o.wireframe) edges(mesh, 0xe9eaf4);
+            if ((kind === "cylinder" || kind === "cone") && Array.isArray(o.axis)) { const ax = vec(o.axis, [0, 0, 1]).at(v0); if (ax.length() > 1e-6) mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), ax.normalize()); }
+            const off = kind === "sphere" ? new THREE.Vector3(rr * 0.8, rr * 0.8, 0) : kind === "cone" ? new THREE.Vector3(rr * 0.55, 0, 0) : kind === "torus" ? new THREE.Vector3(rr, 0, 0) : new THREE.Vector3(rr || 0.5, hh / 2, 0);
+            const upd = (vs) => { const c = center.at(vs); mesh.position.copy(c); place(lbl, c.clone().add(off)); };
+            upd(v0); if (center.dyn) updaters.push(upd);
+            { const rv = Math.abs(r.f(v0)), hv = Math.abs(h.f(v0)), PI = Math.PI; main = mesh;
+              if (kind === "sphere") facts = "Radius r = " + fmt(rv, 3) + "\nVolume = 4/3 πr³ = " + fmt(4 / 3 * PI * rv ** 3, 3) + "\nSurface area = 4πr² = " + fmt(4 * PI * rv * rv, 3);
+              else if (kind === "cylinder") facts = "Radius r = " + fmt(rv, 3) + ", height h = " + fmt(hv, 3) + "\nVolume = πr²h = " + fmt(PI * rv * rv * hv, 3) + "\nCurved surface = 2πrh = " + fmt(2 * PI * rv * hv, 3);
+              else if (kind === "cone") facts = "Radius r = " + fmt(rv, 3) + ", height h = " + fmt(hv, 3) + "\nSlant height l = √(r² + h²) = " + fmt(Math.hypot(rv, hv), 3) + "\nVolume = ⅓πr²h = " + fmt(PI * rv * rv * hv / 3, 3);
+              else if (kind === "torus") { const tv = Math.abs(tube.f(v0)); facts = "Ring radius R = " + fmt(rv, 3) + ", tube radius r = " + fmt(tv, 3) + "\nVolume = 2π²Rr² = " + fmt(2 * PI * PI * rv * tv * tv, 3); }
+              else { const s3 = Array.isArray(o.size) ? o.size.map((q) => Math.abs(constVal(q, 1))) : [1, 1, 1]; facts = "Size " + s3.map((n) => fmt(n, 3)).join(" × ") + "\nVolume = " + fmt(s3[0] * s3[1] * s3[2], 3); }
+              facts += "\nCentre " + mc(center.at(v0)); }
+          } else if (kind === "plane") {
+            const n = vec(o.normal, [0, 0, 1]).at(vs0), d = constVal(o.d, 0);
+            const nm = new THREE.Vector3(n.x / W, n.y / W, n.z / W); const len2 = nm.lengthSq(); if (len2 < 1e-12) return;
+            const mesh = new THREE.Mesh(new THREE.PlaneGeometry(18, 18), shell(o, color, Math.min(opacity, 0.55))); mesh.lookAt(nm); mesh.position.copy(nm.clone().multiplyScalar(d / len2 * W)); root.add(mesh); edges(mesh, color.getHex());
+            { const nn = Array.isArray(o.normal) ? o.normal.map((q) => constVal(q, 0)) : [0, 0, 1]; main = mesh; facts = "Plane " + fmt(nn[0], 3) + "x + " + fmt(nn[1], 3) + "y + " + fmt(nn[2], 3) + "z = " + fmt(d, 3) + "\nNormal vector (" + nn.map((n) => fmt(n, 3)).join(", ") + ")"; }
+            place(lbl, mesh.position.clone().add(new THREE.Vector3(6, 0, 0)));
+          }
+          if (main) { const names = { surface: "Surface", parametric_surface: "Surface", curve: "Curve", point: "Point", vector: "Vector", line: "Line", polygon: "Polygon", polyhedron: "Solid", sphere: "Sphere", box: "Cuboid", cylinder: "Cylinder", cone: "Cone", torus: "Torus", plane: "Plane" }; main.userData.r = 0.5; pick(main, String(o.label || names[kind] || "Object"), (o.info ? String(o.info) + "\n" : "") + facts); }
+        } catch (e) { console.warn("Skipped a model part", e); }
+      });
+      const note = typeof p.note === "string" && p.note.trim() ? p.note.slice(0, 240) : "Custom 3D model · " + objs.length + " parts";
+      let tt = 0;
+      return {
+        readout: note,
+        update(_, dt) { tt += dt * (p.speed ?? 1); if (!updaters.length) return; const vs = fresh(); vs.t = tt; updaters.forEach((u) => u(vs, dt)); },
+      };
+    },
+  },
+};
+const TOPICS = [
+  { key: "blackhole", label: "Black hole" }, { key: "orbit", label: "Planet orbit" }, { key: "projectile", label: "Projectile" },
+  { key: "pendulum", label: "Pendulum" }, { key: "waves", label: "Wave interference" }, { key: "atom", label: "Atom" },
+  { key: "field", label: "Electric field" }, { key: "surface", label: "3D surface" }, { key: "vectors", label: "Vectors" },
+  { key: "custom", id: "cone", label: "Cone vs cylinder", ask: "Prove that the volume of a cone is one third of the cylinder with the same base and height.", preset: {
+    title: "Cone inside a cylinder", range: 6, note: "V_cone = ⅓πr²h, exactly one third of the cylinder πr²h",
+    sliders: [{ name: "r", label: "radius r", min: 1, max: 5, value: 3 }, { name: "h", label: "height h", min: 1, max: 8, value: 6 }],
+    objects: [
+      { kind: "cylinder", center: [0, 0, "h/2"], radius: "r", height: "h", opacity: 0.16, color: "#74c7ff", label: "cylinder πr²h" },
+      { kind: "cone", center: [0, 0, "h/2"], radius: "r", height: "h", opacity: 0.8, color: "#f5a524", label: "cone ⅓πr²h" },
+      { kind: "line", points: [[0, 0, 0], ["r", 0, 0]], color: "#ffffff", label: "r" },
+      { kind: "line", points: [[0, 0, 0], [0, 0, "h"]], color: "#ffffff", label: "h" } ] } },
+  { key: "custom", id: "revolution", label: "Solid of revolution", ask: "Find the volume when y = √x from x = 0 to 4 is rotated about the x-axis.", preset: {
+    title: "y = √x rotated about the x-axis", range: 5, note: "V = π∫₀⁴ (√x)² dx = 8π ≈ 25.13",
+    objects: [
+      { kind: "parametric_surface", x: "u", y: "sqrt(u)*cos(v)", z: "sqrt(u)*sin(v)", u_range: [0, 4], v_range: [0, "2*pi"], opacity: 0.7 },
+      { kind: "curve", x: "s", y: "sqrt(s)", z: "0", s_range: [0, 4], color: "#ffffff", label: "y = √x", trace: true },
+      { kind: "polygon", points: [[2, 0, 0], [2, 1.414, 0], [2.3, 1.414, 0], [2.3, 0, 0]], color: "#ff8a7a", opacity: 0.9, label: "dx slice" } ] } },
+  { key: "custom", id: "planes", label: "Plane meets line", ask: "Find where the line r = (1,0,2) + t(1,2,−1) meets the plane x + y + z = 6.", preset: {
+    title: "Line and plane", range: 6, note: "(1+t) + 2t + (2−t) = 6 → t = 1.5 → point (2.5, 3, 0.5)",
+    objects: [
+      { kind: "plane", normal: [1, 1, 1], d: 6, color: "#74c7ff", label: "x + y + z = 6" },
+      { kind: "curve", x: "1+s", y: "2*s", z: "2-s", s_range: [-2, 3], color: "#f5a524", label: "line" },
+      { kind: "point", at: [2.5, 3, 0.5], color: "#ffffff", label: "(2.5, 3, 0.5)" } ] } },
+  { key: "custom", id: "trig", label: "Sin, cos, tan", ask: "Explain the graphs of sin x, cos x and tan x using the unit circle.", preset: {
+    title: "Sine, cosine and tangent", range: 7, view: "top", note: "sin and cos repeat every 2π; tan repeats every π",
+    objects: [
+      { kind: "curve", x: "s", y: "sin(s)", z: "0", s_range: [-6.6, 6.6], color: "#f5a524", label: "y = sin x", info: "Sine curve · amplitude 1 · period 2π ≈ 6.28\nZeros at 0, ±π, ±2π" },
+      { kind: "curve", x: "s", y: "cos(s)", z: "0", s_range: [-6.6, 6.6], color: "#74c7ff", label: "y = cos x", info: "Cosine curve · amplitude 1 · period 2π\nSame as sine shifted left by π/2" },
+      { kind: "curve", x: "s", y: "tan(s)", z: "0", s_range: [-1.35, 1.35], color: "#ff8a7a", label: "y = tan x", info: "Tangent = sin x / cos x · period π\nGoes to ±∞ at x = ±π/2" },
+      { kind: "curve", x: "cos(s)", y: "sin(s)", z: "0", s_range: [0, "2*pi"], color: "#9bffb0", label: "Unit circle", info: "Circle of radius 1 · circumference 2π\nA point at angle θ is (cos θ, sin θ)" },
+      { kind: "point", at: ["cos(t)", "sin(t)", 0], color: "#ffffff", label: "P(θ)", info: "Moving point on the unit circle\nIts x is cos θ and its y is sin θ" },
+      { kind: "vector", from: [0, 0, 0], to: ["cos(t)", "sin(t)", 0], color: "#ffffff" } ] } },
+];
+
+let current = null, root = null, params = {}, extra = {}, plist = [], running = !reduceMotion;
+function setScene(key, overrides = {}, cam = true) {
+  const def = SCENES[key] || SCENES.blackhole; key = SCENES[key] ? key : "blackhole";
+  extra = Object.assign({}, def.defaults || {}); Object.keys(extra).forEach((k) => { if (overrides[k] !== undefined) extra[k] = overrides[k]; });
+  plist = def.paramList ? def.paramList(extra) : def.params;
+  params = {}; plist.forEach((q) => { const v = Number(overrides[q.key]); params[q.key] = isFinite(v) && overrides[q.key] !== undefined && overrides[q.key] !== null ? Math.min(q.max, Math.max(q.min, v)) : q.value; });
+  current = key; $("sceneName").textContent = key === "custom" && extra.title ? String(extra.title).slice(0, 60) : def.label;
+  if (cam && camera) { view.dist = def.cam.dist; view.phi = def.cam.phi; view.theta = def.cam.theta; distRange = def.range; if (key === "custom" && extra.view === "top") { view.phi = 0.12; view.theta = 0; view.dist = 24; } }
+  buildControls(def); rebuild();
+}
+let live = null;
+function rebuild() {
+  if (!scene3) { $("readout").textContent = ""; return; }
+  if (root) { scene3.remove(root); disposeTree(root); }
+  root = new THREE.Group(); scene3.add(root); pickables = []; tags = []; hideInfo();
+  try { live = SCENES[current].build(root, Object.assign({}, extra, params)); } catch (e) { console.error(e); live = { readout: "", update() {} }; }
+  $("readout").textContent = live.readout || "";
+  if (live.update) live.update(0, 0.016);
+}
+let rebuildQueued = false;
+function queueRebuild() { if (rebuildQueued) return; rebuildQueued = true; requestAnimationFrame(() => { rebuildQueued = false; rebuild(); }); }
+function buildControls(def) {
+  const box = $("controls"); box.textContent = "";
+  plist.forEach((q) => {
+    const wrap = document.createElement("div"); wrap.className = "slider";
+    const id = "p_" + q.key; const lab = document.createElement("label"); lab.htmlFor = id;
+    const name = document.createElement("span"); name.textContent = q.label; const val = document.createElement("b");
+    const show = () => { val.textContent = fmt(params[q.key], 2) + (q.unit ? " " + q.unit : ""); };
+    lab.append(name, val); const inp = document.createElement("input"); inp.type = "range"; inp.id = id; inp.min = q.min; inp.max = q.max; inp.step = q.step; inp.value = params[q.key];
+    inp.addEventListener("input", () => { params[q.key] = Number(inp.value); show(); queueRebuild(); });
+    show(); wrap.append(lab, inp); box.appendChild(wrap);
+  });
+  const row = document.createElement("div"); row.className = "btnrow";
+  const play = document.createElement("button"); const setPlay = () => { play.textContent = running ? "Pause" : "Play"; }; setPlay();
+  play.addEventListener("click", () => { running = !running; setPlay(); });
+  const reset = document.createElement("button"); reset.textContent = "Reset view";
+  reset.addEventListener("click", () => { view.dist = def.cam.dist; view.phi = def.cam.phi; view.theta = def.cam.theta; rebuild(); });
+  const fs = document.createElement("button"); fs.textContent = "Full screen";
+  fs.addEventListener("click", () => { const el = stage; const p = document.fullscreenElement ? document.exitFullscreen() : el.requestFullscreen && el.requestFullscreen(); if (p && p.catch) p.catch(() => { fs.textContent = "Full screen not available"; fs.disabled = true; }); });
+  const shot = document.createElement("button"); shot.textContent = "Save 4K image"; shot.hidden = !downloadsApi || !renderer; saveBtn = shot;
+  shot.addEventListener("click", () => save4K(shot));
+  row.append(play, reset, fs, shot); box.appendChild(row);
+}
+let downloadsApi = null, saveBtn = null;
+async function save4K(btn) {
+  if (!renderer || !downloadsApi) return;
+  btn.disabled = true;
+  const w = 3840, h = 2160;
+  renderer.setPixelRatio(1); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); placeCamera(); renderer.render(scene3, camera);
+  const blobP = new Promise((res) => canvas.toBlob(res, "image/png"));
+  resize();
+  try {
+    const blob = await blobP; if (!blob) throw { code: "bad_request" };
+    await downloadsApi.save({ filename: "eureka3d-" + ($("sceneName").textContent || current).toLowerCase().replace(/[^a-z0-9]+/g, "-").slice(0, 40) + "-4k.png", data: blob });
+    status("Saved a 3840 × 2160 (4K) image.");
+  } catch (e) {
+    if (!e || e.code !== "declined") status(e && e.code === "host_unavailable" ? "This app can't save files. Open Eureka3D in a browser to save the 4K image." : "Couldn't save the image here.", true);
+  } finally { btn.disabled = false; }
+}
+let last = performance.now(), simT = 0;
+function frame(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  if (renderer && live) { if (running) { simT += dt; live.update && live.update(simT, dt); } placeCamera(); updateTags(); renderer.render(scene3, camera); }
+  requestAnimationFrame(frame);
+}
+
+/* ---------- Graph ---------- */
+const gcan = $("graph"); let graphSpec = null, graphFns = [];
+const GCOLORS = ["#f5a524", "#74c7ff", "#ff8a7a", "#9bffb0", "#d59bff"];
+function niceStep(span) { const raw = span / 6, p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m < 1.5 ? 1 : m < 3 ? 2 : m < 7 ? 5 : 10) * p; }
+function setGraph(spec) {
+  $("gtip").hidden = true; graphSpec = null; graphFns = []; $("legend").textContent = "";
+  if (!spec || !Array.isArray(spec.functions) || !spec.functions.length) { $("graphTitle").textContent = "Graph"; $("graphEmpty").hidden = false; gcan.parentElement.hidden = true; return; }
+  spec.functions.slice(0, 5).forEach((f, i) => { try { graphFns.push({ fn: compileExpr(f.expr, ["x", "t"]), label: String(f.label || f.expr), usesT: /\bt\b/.test(String(f.expr)), color: GCOLORS[i % 5] }); } catch (e) { /* skip bad expression */ } });
+  if (!graphFns.length) { $("graphEmpty").hidden = false; gcan.parentElement.hidden = true; return; }
+  graphSpec = { title: String(spec.title || "Graph"), xl: String(spec.x_label || "x"), yl: String(spec.y_label || "y"), x0: Number(spec.x_min), x1: Number(spec.x_max), y0: Number(spec.y_min), y1: Number(spec.y_max) };
+  if (!(isFinite(graphSpec.x0) && isFinite(graphSpec.x1) && graphSpec.x1 > graphSpec.x0)) { graphSpec.x0 = -10; graphSpec.x1 = 10; }
+  $("graphTitle").textContent = graphSpec.title; $("graphEmpty").hidden = true; gcan.parentElement.hidden = false;
+  graphFns.forEach((g) => { const s = document.createElement("span"); const i = document.createElement("i"); i.style.background = g.color; s.append(i, document.createTextNode(g.label)); $("legend").appendChild(s); });
+  drawGraph(0);
+}
+function drawGraph(t) {
+  if (!graphSpec) return;
+  const dpr = Math.min(window.devicePixelRatio || 1, 2), W = gcan.clientWidth, H = gcan.clientHeight; if (!W || !H) return;
+  if (gcan.width !== Math.round(W * dpr)) { gcan.width = Math.round(W * dpr); gcan.height = Math.round(H * dpr); }
+  const c = gcan.getContext("2d"); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+  const css = getComputedStyle(document.documentElement), text = css.getPropertyValue("--muted").trim(), lineC = css.getPropertyValue("--line").trim();
+  const N = 500, { x0, x1 } = graphSpec; const series = graphFns.map((g) => { const ys = []; for (let i = 0; i <= N; i++) { const x = x0 + (x1 - x0) * i / N; let y; try { y = g.fn({ x, t }); } catch (e) { y = NaN; } ys.push(y); } return ys; });
+  let y0 = graphSpec.y0, y1 = graphSpec.y1;
+  if (!(isFinite(y0) && isFinite(y1) && y1 > y0)) { const all = series.flat().filter(isFinite).sort((a, b) => a - b); if (!all.length) { y0 = -1; y1 = 1; } else { y0 = all[Math.floor(all.length * 0.02)]; y1 = all[Math.floor(all.length * 0.98)]; } if (y1 - y0 < 1e-9) { y0 -= 1; y1 += 1; } const pad = (y1 - y0) * 0.1; y0 -= pad; y1 += pad; }
+  const L = 46, R = 12, T = 12, B = 34, pw = W - L - R, ph = H - T - B;
+  const X = (x) => L + (x - x0) / (x1 - x0) * pw, Y = (y) => T + (1 - (y - y0) / (y1 - y0)) * ph;
+  glayout = { L, T, pw, ph, x0, x1, y0, y1, t, Y };
+  c.font = "600 12px " + css.getPropertyValue("--body"); c.fillStyle = text; c.strokeStyle = lineC; c.lineWidth = 1;
+  const sx = niceStep(x1 - x0), sy = niceStep(y1 - y0);
+  c.textAlign = "center"; c.textBaseline = "top";
+  for (let v = Math.ceil(x0 / sx) * sx; v <= x1 + 1e-9; v += sx) { const px = X(v); c.globalAlpha = 0.5; c.beginPath(); c.moveTo(px, T); c.lineTo(px, T + ph); c.stroke(); c.globalAlpha = 1; c.fillText(fmt(v, 3), px, T + ph + 6); }
+  c.textAlign = "right"; c.textBaseline = "middle";
+  for (let v = Math.ceil(y0 / sy) * sy; v <= y1 + 1e-9; v += sy) { const py = Y(v); c.globalAlpha = 0.5; c.beginPath(); c.moveTo(L, py); c.lineTo(L + pw, py); c.stroke(); c.globalAlpha = 1; c.fillText(fmt(v, 3), L - 6, py); }
+  c.strokeStyle = text; c.globalAlpha = 0.9; if (y0 < 0 && y1 > 0) { c.beginPath(); c.moveTo(L, Y(0)); c.lineTo(L + pw, Y(0)); c.stroke(); } if (x0 < 0 && x1 > 0) { c.beginPath(); c.moveTo(X(0), T); c.lineTo(X(0), T + ph); c.stroke(); } c.globalAlpha = 1;
+  c.textAlign = "center"; c.textBaseline = "bottom"; c.fillText(graphSpec.xl, L + pw / 2, H - 2);
+  c.save(); c.translate(12, T + ph / 2); c.rotate(-Math.PI / 2); c.textBaseline = "middle"; c.fillText(graphSpec.yl, 0, 0); c.restore();
+  c.save(); c.beginPath(); c.rect(L, T, pw, ph); c.clip();
+  series.forEach((ys, k) => { c.strokeStyle = graphFns[k].color; c.lineWidth = 2.2; c.beginPath(); let pen = false, prev = null; for (let i = 0; i <= N; i++) { const y = ys[i]; if (!isFinite(y) || (prev !== null && Math.abs(y - prev) > (y1 - y0) * 1.5)) { pen = false; prev = isFinite(y) ? y : null; continue; } const px = L + pw * i / N, py = Y(y); if (pen) c.lineTo(px, py); else { c.moveTo(px, py); pen = true; } prev = y; } c.stroke(); });
+  c.restore();
+}
+let gT = 0, gLast = performance.now(), glayout = null;
+gcan.addEventListener("click", (e) => {
+  const tip = $("gtip"); if (!glayout || !graphFns.length) { tip.hidden = true; return; }
+  const r = gcan.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top, g = glayout;
+  if (px < g.L || px > g.L + g.pw) { tip.hidden = true; return; }
+  const x = g.x0 + (px - g.L) / g.pw * (g.x1 - g.x0); let best = null;
+  graphFns.forEach((f) => { let y; try { y = f.fn({ x, t: g.t }); } catch (err) { y = NaN; } if (!isFinite(y)) return; const d = Math.abs(g.Y(y) - py); if (d < 40 && (!best || d < best.d)) best = { f, y, d }; });
+  if (!best) { tip.hidden = true; return; }
+  tip.textContent = best.f.label + "\nx = " + fmt(x, 3) + ", y = " + fmt(best.y, 3); tip.style.borderColor = best.f.color;
+  tip.hidden = false; const tw = tip.offsetWidth, th = tip.offsetHeight; tip.style.left = Math.min(r.width - tw - 6, Math.max(6, px + 12)) + "px"; tip.style.top = Math.min(r.height - th - 6, Math.max(6, py - th - 10)) + "px";
+});
+function graphLoop(now) { const dt = (now - gLast) / 1000; gLast = now; if (graphSpec && graphFns.some((g) => g.usesT) && running) { gT += dt; drawGraph(gT); } requestAnimationFrame(graphLoop); }
+new ResizeObserver(() => drawGraph(gT)).observe(gcan);
+
+/* ---------- Explanation rendering ---------- */
+function el(tag, cls, text) { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = String(text); return e; }
+function renderExplanation(d, isExample) {
+  const box = $("explain"); box.textContent = "";
+  const head = el("div", "exp-head"); head.append(el("h2", "", d.title || "Explanation"));
+  if (d.subject) head.append(el("span", "pill", d.subject)); if (isExample) head.append(el("span", "pill example", "Example"));
+  box.append(head);
+  if (d.question_text) { const q = el("p", "asked"); q.textContent = "Question: " + d.question_text; box.append(q); }
+  if (d.summary) box.append(el("p", "summary", d.summary));
+  if (Array.isArray(d.steps) && d.steps.length) { const ol = el("ol", "steps"); d.steps.slice(0, 10).forEach((s) => { const li = el("li"); const div = el("div"); div.append(el("b", "", s.title || ""), el("p", "", s.body || "")); li.append(div); ol.append(li); }); box.append(ol); }
+  if (Array.isArray(d.key_formulas) && d.key_formulas.length) { const f = el("div", "formulas"); d.key_formulas.slice(0, 8).forEach((x) => f.append(el("span", "formula", x))); box.append(f); }
+  if (d.final_answer) { const a = el("div", "answer"); a.append(el("small", "", "Answer"), el("p", "", d.final_answer)); box.append(a); }
+  if (d.scene && d.scene.caption) box.append(el("p", "note", "In the 3D view: " + d.scene.caption));
+}
+
+/* ---------- Example shown on first load ---------- */
+const EXAMPLE = {
+  title: "Why light can't escape a black hole", subject: "Physics · General relativity",
+  question_text: "Why can't even light escape from a black hole?",
+  summary: "Gravity depends on how much mass is packed into how small a space. Squeeze a mass inside its Schwarzschild radius and the speed needed to escape becomes larger than the speed of light, so nothing, not even light, gets out.",
+  steps: [
+    { title: "Escape speed", body: "To leave a body of mass M from distance r, you need v_esc = √(2GM/r). Smaller r means a bigger escape speed." },
+    { title: "Set escape speed equal to c", body: "Put v_esc = c and solve for r: r_s = 2GM/c². This is the Schwarzschild radius, the size of the event horizon." },
+    { title: "Inside the horizon", body: "For r < r_s the escape speed would exceed c. Relativity says nothing moves faster than light, so every path inside leads inward." },
+    { title: "What you see in 3D", body: "The black sphere is the horizon. The thin bright ring is the photon sphere at 1.5 r_s, where light can orbit. The glowing disk is hot gas spiralling in; its far side is bent over the top by gravity (lensing)." },
+  ],
+  key_formulas: ["v_esc = √(2GM/r)", "r_s = 2GM/c²", "r_s ≈ 2.95 km × (M / M☉)"],
+  final_answer: "Inside r_s = 2GM/c² the required escape speed is greater than c, so light cannot get out. For 10 solar masses, r_s ≈ 29.5 km.",
+  scene: { type: "blackhole", params: { mass: 10, spin: 1 }, caption: "drag to look at the disk edge-on and see the lensed halo above and below the hole." },
+  graph: { title: "Escape speed near a 10 M☉ black hole", x_label: "distance r (km)", y_label: "v_esc / c", x_min: 5, x_max: 300, y_min: 0, y_max: 2.6, functions: [ { expr: "sqrt(29.5/x)", label: "v_esc / c = √(r_s / r)" }, { expr: "1", label: "speed of light" } ] },
+};
+
+/* ---------- Asking Claude ---------- */
+const SCENE_GUIDE = `Choose scene.type from:
+- "blackhole": params {mass: 1-40 solar masses, spin: 0.2-3}
+- "orbit": Kepler orbit, params {e: 0-0.9, a: 4-16, speed: 0.2-4}
+- "projectile": params {v: 5-50 m/s, angle: 5-85 degrees, g: 1.6-24.8}
+- "pendulum": params {L: 0.5-5 m, theta0: 5-170 degrees, damping: 0-0.8}
+- "waves": two-source interference, params {freq: 0.3-3, sep: 0-12, lambda: 1-8}
+- "surface": any z=f(x,y) for multivariable calculus or fields, params {expr: string in x,y,t, range: 1-50 (half-width of x and y), speed: 0-3, height: 0.2-3}
+- "atom": Bohr model, params {Z: 1-20, speed: 0.2-3}
+- "field": two point charges, params {q1: -5..5 microcoulomb, q2: -5..5, d: 2-14 cm}
+- "vectors": params {vectors: [[x,y,z,"label"], ...] up to 6, show_sum: bool, show_cross: bool}
+- "custom": build your OWN 3D model of the question. Use it for every maths question (geometry and solids, mensuration, areas and volumes, functions, calculus, solids of revolution, limits, sequences shown as points, vectors, lines and planes, 3D coordinate geometry, conic sections, matrices as transformations, probability and statistics as shapes) and for any science idea the scenes above do not fit.
+  params: {"title": short, "range": half-width of the visible box in the question's units, "view": "top" for flat 2D graphs and plane geometry (else leave out), "note": one line shown on screen (main formula or result), "sliders": [{"name": "a", "label": "...", "min": n, "max": n, "value": n}] (0-4 variables usable in expressions), "objects": [up to 40]}
+  Coordinates are maths x, y, z with z pointing up. Any number may instead be an expression string using t (time, for animation) and slider names.
+  Object kinds:
+   {"kind":"surface","z":"expr in x,y","x_range":[a,b],"y_range":[c,d]}
+   {"kind":"parametric_surface","x":"expr in u,v","y":"...","z":"...","u_range":[a,b],"v_range":[c,d]}
+   {"kind":"curve","x":"expr in s","y":"...","z":"...","s_range":[a,b],"trace":true}   (2D graphs: z "0")
+   {"kind":"point","at":[x,y,z]}   {"kind":"vector","from":[x,y,z],"to":[x,y,z]}   {"kind":"line","points":[[x,y,z],...]}
+   {"kind":"polygon","points":[[x,y,z],...]}   {"kind":"polyhedron","points":[[x,y,z],...],"faces":[[0,1,2],...]}
+   {"kind":"sphere","center":[x,y,z],"radius":r}   {"kind":"box","center":[x,y,z],"size":[dx,dy,dz]}
+   {"kind":"cylinder" or "cone","center":[x,y,z] (middle of the solid),"radius":r,"height":h,"axis":[x,y,z] (optional, default z)}
+   {"kind":"torus","center":[x,y,z],"radius":R,"tube":r}   {"kind":"plane","normal":[a,b,c],"d":d} (the plane ax+by+cz=d)   {"kind":"label","at":[x,y,z],"text":"..."}
+  Every object may add "color": "#rrggbb", "opacity": 0.1-1, "wireframe": true, "label": its name (e.g. "y = sin x", "Earth", "Cone"), "info": 1-2 sentences shown when the student clicks it, with its key numbers (radius, amplitude, period, slope, area, volume...).
+  Model the real objects of the question with its real numbers: the actual solid with its dimensions, the region between curves, the plane and line meeting at a point, the vectors and their sum, the triangle with its sides labelled. Add sliders for the quantities a student would want to vary. Use t to animate a process (a point moving along a path, a shape growing).
+Pick "custom" for maths. For physics pick the closest built-in scene, or "custom" when none fits. Use values from the question when they fit the ranges.`;
+const EXPR_RULES = `Expressions may use only numbers, the variables named, + - * / ^, parentheses, sin cos tan asin acos atan sinh cosh tanh exp ln log sqrt abs min max, and the constants pi and e. Write multiplication with * . No other names.`;
+function buildPrompt(questionText, hasImage) {
+  return `You are Eureka3D, a patient tutor for college students in physics, mathematics, chemistry, engineering and astronomy.
+${hasImage ? "The attached image is a photo of the student's question (textbook, notes or exam paper). Read it carefully first." : ""}
+${questionText ? "Student's words: " + questionText.slice(0, 4000) : ""}
+
+Solve or explain it step by step for a college student, then choose a 3D visual and an optional 2D graph.
+Reply with ONLY one JSON object, no other text, in exactly this shape:
+{"title": short title, "subject": e.g. "Physics · Kinematics", "question_text": the question as you read it (one or two sentences), "summary": 2-3 sentence plain explanation, "steps": [{"title": short, "body": at most 80 words}] (3 to 7 steps, real working with numbers and units), "key_formulas": [strings], "final_answer": the result with units (or the key takeaway for a concept question), "scene": {"type": one of the scene types, "params": {...}, "caption": one sentence on what to watch in the 3D view}, "graph": null or {"title", "x_label", "y_label", "x_min", "x_max", "y_min" (optional), "y_max" (optional), "functions": [{"expr": expression in x (and t to animate), "label"}]}}
+
+${SCENE_GUIDE}
+${EXPR_RULES}
+Write maths in plain text with Unicode symbols (², ³, √, π, θ, ω, ×, ≤, →), never LaTeX, never Markdown.
+If the image is unreadable or not a study question, say so briefly in "summary", keep steps short, and still pick the closest scene.`;
+}
+
+let sample = null, imgFile = null, ctl = null, canImages = false;
+const status = (msg, err) => { const s = $("status"); s.textContent = msg; s.classList.toggle("err", !!err); };
+const ERR = { not_granted: "Claude access was not allowed for this page. You can still explore the 3D topics.", sampling_disabled: "Claude isn't available on this account.", rate_limited: "Too many questions right now. Wait a little and try again.", session_expired: "Please sign in to Claude again, then retry.", image_rejected: "That photo couldn't be read. Try a JPG or PNG under 20 MB.", images_unavailable: "Photos can't be sent here. Type the question instead.", refused: "Claude couldn't answer that one. Try rephrasing the question.", invalid_json: "The answer came back in the wrong format. Press Explain again.", empty_completion: "No answer came back. Try a shorter question.", prompt_too_large: "That question is too long. Send one part at a time." };
+async function ask() {
+  if (!sample) return;
+  const photoMode = $("tabPhoto").getAttribute("aria-selected") === "true";
+  const text = (photoMode ? $("photoNote").value : $("question").value).trim();
+  const useImg = photoMode && imgFile && canImages;
+  if (!text && !useImg) { status(photoMode ? "Add a photo of the question first, or switch to Type it." : "Type a question or a topic name first.", true); return; }
+  ctl = new AbortController(); $("askBtn").disabled = true; $("stopBtn").hidden = false; status("Reading the question and working it out…");
+  try {
+    const opts = { signal: ctl.signal, onText: ({ text: t }) => status("Writing the explanation… " + t.length + " characters") };
+    if (useImg) opts.images = [imgFile];
+    const d = await sample.json(buildPrompt(text, !!useImg), opts);
+    if (!d || typeof d !== "object") throw { code: "invalid_json" };
+    renderExplanation(d, false);
+    const sc = d.scene && typeof d.scene === "object" ? d.scene : {};
+    setScene(String(sc.type || "custom"), sc.params && typeof sc.params === "object" ? sc.params : {});
+    document.querySelectorAll("#chips .chip").forEach((c) => c.setAttribute("aria-pressed", "false"));
+    setGraph(d.graph); gT = 0;
+    status("Done. Drag the 3D view and move the sliders to explore.");
+    $("explain").scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "nearest" });
+  } catch (e) {
+    if (e && e.code === "cancelled") status("Stopped.");
+    else if (e && (e.code === "not_granted" || e.code === "sampling_disabled")) { status(ERR[e.code], true); $("askBtn").dataset.off = "1"; }
+    else status((e && ERR[e.code]) || "Something went wrong reaching Claude. Try again in a moment.", true);
+  } finally { $("askBtn").disabled = $("askBtn").dataset.off === "1"; $("stopBtn").hidden = true; ctl = null; }
+}
+$("askBtn").addEventListener("click", ask);
+$("stopBtn").addEventListener("click", () => ctl && ctl.abort());
+
+// tabs
+function selectTab(photo) { $("tabPhoto").setAttribute("aria-selected", String(photo)); $("tabText").setAttribute("aria-selected", String(!photo)); $("panePhoto").hidden = !photo; $("paneText").hidden = photo; }
+$("tabPhoto").addEventListener("click", () => selectTab(true)); $("tabText").addEventListener("click", () => selectTab(false));
+
+// photo input
+function takeFile(f) { if (!f || !/^image\//.test(f.type)) { status("Please choose an image file.", true); return; } imgFile = f; const url = URL.createObjectURL(f); const im = $("preview"); im.src = url; im.hidden = false; $("dropText").textContent = f.name + " · click to change"; status(""); selectTab(true); }
+$("drop").addEventListener("click", () => $("file").click());
+$("drop").addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); $("file").click(); } });
+$("file").addEventListener("change", () => takeFile($("file").files[0]));
+["dragenter", "dragover"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave", "drop"].forEach((t) => $("drop").addEventListener(t, (e) => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", (e) => takeFile(e.dataTransfer.files[0]));
+document.addEventListener("paste", (e) => { const it = [...(e.clipboardData ? e.clipboardData.items : [])].find((i) => i.type.startsWith("image/")); if (it) takeFile(it.getAsFile()); });
+
+// topic chips
+TOPICS.forEach((t) => { const b = document.createElement("button"); b.className = "chip"; b.dataset.key = t.id || t.key; b.textContent = t.label; b.setAttribute("aria-pressed", "false"); b.addEventListener("click", () => { setScene(t.key, t.preset || {}); document.querySelectorAll("#chips .chip").forEach((c) => c.setAttribute("aria-pressed", String(c === b))); $("question").value = t.ask || "Explain " + t.label.toLowerCase() + " with the key formulas."; }); $("chips").appendChild(b); });
+
+// boot
+renderExplanation(EXAMPLE, true);
+setScene(EXAMPLE.scene.type, EXAMPLE.scene.params);
+setGraph(EXAMPLE.graph);
+requestAnimationFrame(frame); requestAnimationFrame(graphLoop);
+
+if (window.claude && window.claude.use) {
+  window.claude.use("downloads").then((d) => { downloadsApi = d; if (saveBtn) saveBtn.hidden = !d || !renderer; }).catch(() => {});
+  window.claude.use("sample").then(async (s) => {
+    sample = s;
+    if (!s) { noClaude(); return; }
+    try { const lim = await s.limits(); canImages = !!(lim && lim.images); if (lim && lim.images && lim.images.mediaTypes) $("file").accept = lim.images.mediaTypes.join(","); } catch (e) { canImages = false; }
+    if (!canImages) { $("dropText").textContent = "Photos can't be sent from this view. Use Type it instead."; selectTab(false); }
+  }).catch(noClaude);
+} else noClaude();
+function noClaude() { sample = null; $("askBtn").disabled = true; $("askBtn").dataset.off = "1"; const n = $("claudeNote"); n.hidden = false; n.textContent = "Open Eureka3D inside Claude to ask your own questions. The 3D topics below work everywhere."; }
+})();
+</script>
+
+</body>
+</html>
