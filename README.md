@@ -2,6 +2,8 @@
 
 **Snap a question. See it solved in 3D.**
 
+**Live demo:** https://urstrulyrammukesh.github.io/eureka3d/
+
 Eureka3D is a study tool for college students. Upload a photo of a maths or physics question (or type it), and you get a step-by-step solution with an interactive 3D model, a graph and a live simulation of that exact question.
 
 ![Eureka3D black hole scene](screenshots/black-hole.jpg)
@@ -28,6 +30,6 @@ Eureka3D is a study tool for college students. Upload a photo of a maths or phys
 
 ## Run it
 
-Open `index.html` in a modern browser, or visit the live page on GitHub Pages.
+Open `index.html` in a modern browser, or visit the live demo: https://urstrulyrammukesh.github.io/eureka3d/
 
 Made by [Ram Mukesh Yadav](https://urstrulyrammukesh.github.io).
